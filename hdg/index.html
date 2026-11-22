@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AGC Analytics — Construtor de Heredogramas (FMRP-USP)</title>
+    
+    <!-- Design System do Dashboard -->
+    <link rel="stylesheet" href="assets/css/style.css?v=1795388618">
+
+    <!-- Bibliotecas de Exportação em Alta Resolução (300 DPI PNG e PDF A4 Paisagem) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        /* --- ESTILOS DO COMBOBOX DE PARENTESCO (GARANTIA CONTRA CACHE) --- */
+        .parentesco-combobox-wrapper {
+            position: relative !important;
+            display: flex !important;
+            align-items: center !important;
+            width: 100% !important;
+            min-width: 175px !important;
+        }
+
+        .parentesco-combobox-input {
+            width: 100% !important;
+            padding-right: 28px !important;
+            text-overflow: ellipsis !important;
+            cursor: text !important;
+        }
+
+        .parentesco-combobox-arrow {
+            position: absolute !important;
+            right: 6px !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            background: transparent !important;
+            border: none !important;
+            color: var(--text-muted, #64748b) !important;
+            cursor: pointer !important;
+            padding: 3px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            border-radius: 4px !important;
+            transition: transform 0.2s ease, color 0.2s ease !important;
+            z-index: 2 !important;
+        }
+
+        .parentesco-combobox-arrow:hover {
+            color: var(--accent, #0ea5e9) !important;
+            background: rgba(14, 165, 233, 0.1) !important;
+        }
+
+        .parentesco-combobox-wrapper.is-open .parentesco-combobox-arrow {
+            transform: translateY(-50%) rotate(180deg) !important;
+            color: var(--accent, #0ea5e9) !important;
+        }
+
+        .parentesco-floating-menu {
+            position: fixed !important;
+            background: var(--bg-card-solid, #ffffff) !important;
+            border: 1px solid var(--border-color, #cbd5e1) !important;
+            border-radius: var(--border-radius-md, 8px) !important;
+            box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.25), 0 8px 12px -6px rgba(0, 0, 0, 0.2) !important;
+            max-height: 240px !important;
+            overflow-y: auto !important;
+            z-index: 99999 !important;
+            display: none;
+            font-family: var(--font-secondary, sans-serif) !important;
+            font-size: 12px !important;
+            padding: 4px 0 !important;
+            backdrop-filter: var(--card-blur, blur(8px)) !important;
+        }
+
+        .parentesco-floating-menu.is-active {
+            display: block !important;
+        }
+
+        .parentesco-floating-menu::-webkit-scrollbar {
+            width: 6px !important;
+        }
+
+        .parentesco-floating-menu::-webkit-scrollbar-thumb {
+            background: var(--border-color, #cbd5e1) !important;
+            border-radius: 3px !important;
+        }
+
+        .parentesco-menu-item {
+            padding: 7px 12px !important;
+            cursor: pointer !important;
+            color: var(--text-main, #0f172a) !important;
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            gap: 8px !important;
+            transition: background 0.12s ease, color 0.12s ease !important;
+        }
+
+        .parentesco-menu-item:hover,
+        .parentesco-menu-item.is-highlighted {
+            background: rgba(14, 165, 233, 0.14) !important;
+            color: var(--accent, #0ea5e9) !important;
+        }
+
+        .parentesco-menu-item.is-selected {
+            font-weight: 700 !important;
+            background: rgba(14, 165, 233, 0.2) !important;
+            color: var(--accent, #0ea5e9) !important;
+        }
+
+        .parentesco-menu-item mark.combobox-highlight {
+            background: rgba(14, 165, 233, 0.25) !important;
+            color: var(--accent, #0ea5e9) !important;
+            font-weight: 700 !important;
+            border-radius: 2px !important;
+            padding: 0 2px !important;
+        }
+
+        .parentesco-gender-badge {
+            font-size: 10px !important;
+            font-weight: 700 !important;
+            padding: 1px 6px !important;
+            border-radius: 4px !important;
+            letter-spacing: 0.2px !important;
+        }
+
+        .parentesco-gender-badge.f {
+            background: rgba(236, 72, 153, 0.15) !important;
+            color: #ec4899 !important;
+        }
+
+        .parentesco-gender-badge.m {
+            background: rgba(14, 165, 233, 0.15) !important;
+            color: var(--accent, #0ea5e9) !important;
+        }
+
+        .parentesco-gender-badge.i {
+            background: rgba(100, 116, 139, 0.15) !important;
+            color: #64748b !important;
+        }
+
+        .parentesco-menu-empty {
+            padding: 10px 14px !important;
+            color: var(--text-muted, #64748b) !important;
+            font-style: italic !important;
+            text-align: center !important;
+        }
+
+        /* --- BOTÃO / TAG DE DIAGNÓSTICOS NA LINHA DA TABELA --- */
+        .btn-diags-trigger {
+            display: flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            padding: 4px 10px !important;
+            border-radius: var(--border-radius-sm, 6px) !important;
+            border: 1px dashed var(--border-color, #cbd5e1) !important;
+            background: transparent !important;
+            color: var(--text-muted, #64748b) !important;
+            font-size: 11px !important;
+            font-weight: 500 !important;
+            cursor: pointer !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 130px !important;
+            box-sizing: border-box !important;
+            transition: all 0.15s ease !important;
+        }
+
+        .btn-diags-trigger:hover {
+            border-color: var(--accent, #0ea5e9) !important;
+            color: var(--accent, #0ea5e9) !important;
+            background: rgba(14, 165, 233, 0.08) !important;
+        }
+
+        /* 1. AFETADO COM CÂNCER (VERMELHO) */
+        .btn-diags-trigger.has-diags,
+        .btn-diags-trigger.is-cancer {
+            border-style: solid !important;
+            background: rgba(239, 68, 68, 0.12) !important;
+            border-color: rgba(239, 68, 68, 0.4) !important;
+            color: #b91c1c !important;
+            font-weight: 600 !important;
+        }
+        .btn-diags-trigger.has-diags:hover,
+        .btn-diags-trigger.is-cancer:hover {
+            background: rgba(239, 68, 68, 0.20) !important;
+            border-color: rgba(239, 68, 68, 0.6) !important;
+        }
+        [data-theme="dark"] .btn-diags-trigger.has-diags,
+        [data-theme="dark"] .btn-diags-trigger.is-cancer {
+            background: rgba(239, 68, 68, 0.18) !important;
+            border-color: rgba(239, 68, 68, 0.5) !important;
+            color: #f87171 !important;
+        }
+
+        /* 2. SEM HISTÓRICO (VERDE) */
+        .btn-diags-trigger.is-sem-hist {
+            border-style: solid !important;
+            background: rgba(16, 185, 129, 0.12) !important;
+            border-color: rgba(16, 185, 129, 0.4) !important;
+            color: #047857 !important;
+            font-weight: 600 !important;
+        }
+        .btn-diags-trigger.is-sem-hist:hover {
+            background: rgba(16, 185, 129, 0.20) !important;
+            border-color: rgba(16, 185, 129, 0.6) !important;
+        }
+        [data-theme="dark"] .btn-diags-trigger.is-sem-hist {
+            background: rgba(16, 185, 129, 0.18) !important;
+            border-color: rgba(16, 185, 129, 0.5) !important;
+            color: #34d399 !important;
+        }
+
+        /* 3. HISTÓRICO DESCONHECIDO (ROXO) */
+        .btn-diags-trigger.is-hist-desc {
+            border-style: solid !important;
+            background: rgba(147, 51, 234, 0.12) !important;
+            border-color: rgba(147, 51, 234, 0.4) !important;
+            color: #6b21a8 !important;
+            font-weight: 600 !important;
+        }
+        .btn-diags-trigger.is-hist-desc:hover {
+            background: rgba(147, 51, 234, 0.20) !important;
+            border-color: rgba(147, 51, 234, 0.6) !important;
+        }
+        [data-theme="dark"] .btn-diags-trigger.is-hist-desc {
+            background: rgba(147, 51, 234, 0.18) !important;
+            border-color: rgba(147, 51, 234, 0.5) !important;
+            color: #c084fc !important;
+        }
+
+        /* BULLETS DINÂMICOS */
+        .btn-diags-trigger .diag-bullet {
+            width: 8px !important;
+            height: 8px !important;
+            min-width: 8px !important;
+            max-width: 8px !important;
+            border-radius: 50% !important;
+            background: #ef4444 !important; /* Vermelho Padrão */
+            flex-shrink: 0 !important;
+            display: inline-block !important;
+        }
+        .btn-diags-trigger.is-sem-hist .diag-bullet {
+            background: #10b981 !important; /* Verde */
+        }
+        .btn-diags-trigger.is-hist-desc .diag-bullet {
+            background: #9333ea !important; /* Roxo */
+        }
+        .btn-diags-trigger .diag-text {
+            overflow: hidden !important;
+            text-overflow: ellipsis !important;
+            white-space: nowrap !important;
+            flex: 1 1 auto !important;
+            text-align: left !important;
+        }
+
+        /* MODAL E COMBOBOX DE DIAGNÓSTICOS */
+        .diagnostico-floating-menu {
+            position: fixed !important;
+            background: var(--bg-card-solid, #ffffff) !important;
+            border: 1px solid var(--border-color, #cbd5e1) !important;
+            border-radius: var(--border-radius-md, 8px) !important;
+            box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.28), 0 8px 12px -6px rgba(0, 0, 0, 0.22) !important;
+            max-height: 250px !important;
+            overflow-y: auto !important;
+            z-index: 999999 !important;
+            display: none;
+            font-family: var(--font-secondary, sans-serif) !important;
+            font-size: 12px !important;
+            padding: 4px 0 !important;
+            backdrop-filter: var(--card-blur, blur(8px)) !important;
+        }
+        .diagnostico-floating-menu.is-active {
+            display: block !important;
+        }
+        .diagnostico-menu-item {
+            padding: 7px 12px !important;
+            cursor: pointer !important;
+            color: var(--text-main, #0f172a) !important;
+            display: flex !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+            gap: 8px !important;
+            transition: background 0.12s ease !important;
+        }
+        .diagnostico-menu-item:hover,
+        .diagnostico-menu-item.is-highlighted {
+            background: rgba(14, 165, 233, 0.12) !important;
+            color: var(--accent, #0ea5e9) !important;
+        }
+        .diagnostico-menu-item.is-selected {
+            font-weight: 700 !important;
+            background: rgba(14, 165, 233, 0.18) !important;
+            color: var(--accent, #0ea5e9) !important;
+        }
+        .diag-outro-custom-input {
+            animation: fadeInOutro 0.18s ease-out;
+        }
+
+        /* --- GUIA DE CONVENÇÕES NO RODAPÉ DO HEREDOGRAMA --- */
+        .guide-box {
+            margin-top: 0 !important;
+            padding: 10px 18px !important;
+            background: rgba(14, 165, 233, 0.05) !important;
+            border-top: 1px solid var(--border-color, #cbd5e1) !important;
+            border-left: none !important;
+            border-right: none !important;
+            border-bottom: none !important;
+            border-radius: 0 !important;
+            font-size: 11px !important;
+            color: var(--text-muted, #64748b) !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 14px !important;
+            flex-wrap: wrap !important;
+        }
+
+        .guide-symbol {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 5px !important;
+            font-weight: 500 !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- HEADER PRINCIPAL (Estilo Dashboard AGC) -->
+        <header class="app-header">
+            <div class="brand-section">
+                <h1>
+                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
+                        <path d="M2 12h20"></path>
+                    </svg>
+                    <span>AGC Analytics</span> — Construtor de Heredogramas
+                </h1>
+                <p>Ambulatório de Aconselhamento Genético do Câncer • Faculdade de Medicina de Ribeirão Preto (FMRP-USP)</p>
+            </div>
+
+            <div class="header-actions">
+                <!-- Seletor de Casos Didáticos (Sala de Aula) -->
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <label for="select-preset-didatico" style="font-size:12px; font-weight:700; color:var(--text-muted); display:flex; align-items:center; gap:5px;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                        Caso Clínico:
+                    </label>
+                    <select id="select-preset-didatico" class="table-select" style="min-width:260px; font-weight:600; border-color:var(--border-color);">
+                        <option value="hboc" selected>Caso 1 • Síndrome HBOC (Mama/Ovário)</option>
+                        <option value="lynch">Caso 2 • Síndrome de Lynch (Amsterdam)</option>
+                        <option value="lfs">Caso 3 • Síndrome de Li-Fraumeni (Chompret)</option>
+                        <option value="avalia_tio_avo">Caso 4 • Ramo Estendido (Tio-Avô e Primo Mat)</option>
+                        <option value="complexo_reconstituido">Caso 5 • Família Reconstituída (Stress Test Fixo)</option>
+                        <option value="branco">Caso 6 • Tabela Limpa (Apenas Probando)</option>
+                    </select>
+                </div>
+
+                <!-- Botão de Geração Dinâmica de Casos Aleatórios (Stress Test Máximo) -->
+                <button type="button" id="btn-gerar-caso-aleatorio" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; font-size:12px; padding:6px 14px; border:1px solid var(--border-color); color:var(--text-main); border-radius:6px; cursor:pointer;" title="Sorteia dinamicamente uma árvore de 4 gerações completas com múltiplos casamentos e tumores para estresse da grade">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><circle cx="15.5" cy="15.5" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>
+                    Gerar Caso Aleatório
+                </button>
+
+                <!-- Link direto para o Manual de Codificação -->
+                <a href="Codificacao_Parentesco.md" target="_blank" class="btn btn-secondary" title="Consultar Manual da Codificação codA, codB, codC">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+                        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+                    </svg>
+                    Manual de Codificação
+                </a>
+
+                <!-- Alternador de Tema Escuro / Claro -->
+                                <!-- Integração com a Suite AGC (Portal Principal & Formulário) -->
+                <a href="../index.html" class="btn btn-secondary" title="Retornar ao Painel Analítico AGC" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; font-size:12px; padding:6px 12px; border:1px solid var(--border-color); color:var(--text-main); border-radius:6px; text-decoration:none;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                    Portal AGC
+                </a>
+                <a href="../formulario/index.html" class="btn btn-secondary" title="Ir para o Formulário Clínico e CDSS NCCN" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; font-size:12px; padding:6px 12px; border:1px solid var(--border-color); color:var(--text-main); border-radius:6px; text-decoration:none;">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                    Formulário
+                </a>
+
+                <button type="button" class="theme-toggle-btn" id="theme-toggle" title="Alternar Modo Escuro/Claro">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- ESPAÇO DE TRABALHO PRINCIPAL (SPA DUAL-VIEW: TABELA E HEREDOGRAMA ALTERNÁVEIS) -->
+        <main class="main-workspace">
+            
+            <!-- ======================================================== -->
+            <!-- NAVEGAÇÃO DE ABAS SUPERIORES (FOLDER TABS POR CIMA DO CARD) -->
+            <!-- ======================================================== -->
+            <div class="clinical-tabs-bar">
+                <div class="clinical-tabs-nav" role="tablist">
+                    <button type="button" class="tab-nav-btn tab-ia" data-tab="ia" role="tab" aria-selected="false" onclick="TabelaParentes.abrirAbaIA()" title="Assistente de Inteligência Artificial para Prontuários Clínicos">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2a4 4 0 0 1 4 4c0 1.5-.8 2.8-2 3.5v1.5h-4v-1.5c-1.2-.7-2-2-2-3.5a4 4 0 0 1 4-4z"></path>
+                            <path d="M9 15h6"></path>
+                            <path d="M10 18h4"></path>
+                            <path d="M11 21h2"></path>
+                            <path d="m19 9 2-2"></path>
+                            <path d="m5 9-2-2"></path>
+                        </svg>
+                        <span class="tab-label">Assistente de IA (Prontuário)</span>
+                    </button>
+
+                    <button type="button" class="tab-nav-btn tab-tabela is-active" data-tab="tabela" role="tab" aria-selected="true" onclick="TabelaParentes.voltarParaTabela()" title="Tabela de Parentes (História Familiar e Entrada de Dados)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+                            <line x1="3" y1="9" x2="21" y2="9"></line>
+                            <line x1="3" y1="15" x2="21" y2="15"></line>
+                            <line x1="9" y1="3" x2="9" y2="21"></line>
+                            <line x1="15" y1="3" x2="15" y2="21"></line>
+                        </svg>
+                        <span class="tab-label">Tabela de Parentes (História Familiar)</span>
+                        <span class="count-pill count-total-parentes" id="count-total-parentes">10 membros</span>
+                    </button>
+
+                    <button type="button" class="tab-nav-btn tab-heredograma" data-tab="heredograma" role="tab" aria-selected="false" onclick="TabelaParentes.abrirHeredograma()" title="Heredograma Clínico">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <path d="M12 2v8"></path>
+                            <path d="M5 10H19"></path>
+                            <rect x="2" y="14" width="6" height="6" rx="1"></rect>
+                            <circle cx="19" cy="17" r="3"></circle>
+                            <path d="M5 10v4"></path>
+                            <path d="M19 10v4"></path>
+                        </svg>
+                        <span class="tab-label">Heredograma Clínico</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ======================================================== -->
+            <!-- TELA 0: ASSISTENTE DE IA (PRONTUÁRIO & VALIDAÇÃO CLÍNICA) -->
+            <!-- ======================================================== -->
+            <div id="view-ia" class="view-pane" style="display:none;">
+                <section class="panel-card ia-workspace-card">
+                    <div class="panel-header">
+                        <div class="panel-header-left">
+                            <span style="font-size:14px; font-weight:700; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2">
+                                    <path d="M12 2a4 4 0 0 1 4 4c0 1.5-.8 2.8-2 3.5v1.5h-4v-1.5c-1.2-.7-2-2-2-3.5a4 4 0 0 1 4-4z"></path>
+                                    <path d="M9 15h6"></path>
+                                    <path d="M10 18h4"></path>
+                                    <path d="M11 21h2"></path>
+                                </svg>
+                                Assistente de Inteligência Artificial • Extração de Heredograma Clínico
+                            </span>
+                        </div>
+                        <div class="panel-header-right" style="display:flex; align-items:center; gap:10px;">
+                            <button type="button" id="btn-ia-abrir-config-api" class="btn-ia-action-config" title="Configurar provedor e modelos de Inteligência Artificial">
+                                <span id="ia-api-status-dot" class="ia-status-dot status-disconnected"></span>
+                                <span id="ia-api-status-label">Configurar IA</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="panel-body ia-panel-content">
+                        <!-- ETAPA 1: ANAMNESE E ENTRADA CLÍNICA -->
+                        <div class="ia-section-box">
+                            <div class="ia-section-header">
+                                <div class="ia-step-badge">Etapa 1</div>
+                                <div>
+                                    <h3 class="ia-section-title">Anamnese / História Familiar Clínica</h3>
+                                    <p class="ia-section-subtitle">Cole a evolução médica desidentificada ou selecione um caso de referência:</p>
+                                </div>
+                            </div>
+
+                            <div class="ia-quick-chips-bar">
+                                <span class="ia-chips-label">Casos Clínicos de Referência:</span>
+                                <button type="button" class="btn-chip-exemplo-ia" data-caso="caso317">Caso 317 (Mama/TP53)</button>
+                                <button type="button" class="btn-chip-exemplo-ia" data-caso="caso318">Caso 318 (Feocromocitoma/BRCA2)</button>
+                                <button type="button" class="btn-chip-exemplo-ia" data-caso="caso319">Caso 319 (Rim/Garganta)</button>
+                                <button type="button" class="btn-chip-exemplo-ia" data-caso="caso320">Caso 320 (Reto/Cólon)</button>
+                                <button type="button" class="btn-chip-exemplo-ia" data-caso="caso321">Caso 321 (Rim/Mama/Útero)</button>
+                                <button type="button" class="btn-chip-exemplo-ia" data-caso="caso322">Caso 322 (CCR/Colo Útero)</button>
+                                <button type="button" class="btn-chip-exemplo-ia" data-caso="caso323">Caso 323 (Mama/Pele/Cólon)</button>
+                            </div>
+
+                            <!-- DIRETRIZ DE DESIDENTIFICAÇÃO E ÉTICA MÉDICA (LGPD) -->
+                            <div class="ia-privacy-notice-box">
+                                <div class="ia-privacy-notice-header">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                    </svg>
+                                    <span>Diretriz de Desidentificação (LGPD & Ética Médica)</span>
+                                </div>
+                                <p class="ia-privacy-text">
+                                    <strong>Não insira nomes civis de pacientes ou familiares.</strong> Para a análise de risco e construção do heredograma, utilize exclusivamente o grau de parentesco, sexo biológico, idades e histórico oncológico.
+                                </p>
+                                <div class="ia-privacy-example-pills">
+                                    <span class="ia-pill-wrong">Não recomendado: <em>"Maria, 46 anos, filhas Joana (12) e Clara (7)"</em></span>
+                                    <span class="ia-pill-right">Padrão clínico: <em>"Irmã, 46 anos, hígida. Duas filhas (12 e 7 anos)"</em></span>
+                                </div>
+                            </div>
+
+                            <div class="ia-textarea-wrapper">
+                                <textarea id="ia-prontuario-input" class="ia-textarea" rows="7" placeholder="Cole a história familiar aqui (sempre sem nomes civis)...&#10;&#10;Exemplo padrão recomendado:&#10;IRMÃOS:&#10;- Irmã, 46 anos, em acompanhamento. Duas filhas (12 e 7 anos).&#10;- Irmã, 45 anos. Uma filha (13 anos) com mielomeningocele.&#10;- Filho, 3 meses, sadio."></textarea>
+                            </div>
+
+                            <div class="ia-actions-bar" style="display:flex; justify-content:flex-end; align-items:center; gap:10px; flex-wrap:wrap;">
+                                <button type="button" id="btn-ia-copiar-prompt" class="btn-ia-action btn-ia-secondary" title="Copia o prompt estruturado com a anamnese para utilização externa">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                    </svg>
+                                    Copiar Prompt Estruturado
+                                </button>
+                                <button type="button" id="btn-ia-executar-api" class="btn-ia-action btn-ia-primary-action btn-ia-magic" title="Processa a história familiar automaticamente através da Inteligência Artificial">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                    </svg>
+                                    <span class="btn-ia-action-text btn-ia-magic-text">Processar História Familiar</span>
+                                    <span id="ia-api-loading-spinner" class="ia-spinner-dot" style="display:none;"></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- ETAPA 2: ENTRADA / UPLOAD DO JSON -->
+                        <div class="ia-section-box">
+                            <div class="ia-section-header">
+                                <div class="ia-step-badge">Etapa 2</div>
+                                <div>
+                                    <h3 class="ia-section-title">Importação do JSON Gerado pela IA</h3>
+                                    <p class="ia-section-subtitle">Cole o JSON retornado pela inteligência artificial ou carregue o arquivo .json baixado:</p>
+                                </div>
+                            </div>
+
+                            <div class="ia-grid-upload">
+                                <div class="ia-col-paste">
+                                    <label class="ia-input-label" for="ia-json-input">Colar JSON da Resposta:</label>
+                                    <textarea id="ia-json-input" class="ia-textarea ia-textarea-code" rows="7" placeholder='{"parentes": [ ... ], "alertas": [ ... ]}'></textarea>
+                                </div>
+                                <div class="ia-col-drop">
+                                    <label class="ia-input-label">Ou Upload de Arquivo .JSON:</label>
+                                    <div class="ia-dropzone" onclick="document.getElementById('ia-input-upload-json').click()">
+                                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="17 8 12 3 7 8"></polyline>
+                                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                                        </svg>
+                                        <span class="ia-drop-title">Clique para selecionar arquivo .json</span>
+                                        <span class="ia-drop-sub">ou arraste o arquivo até aqui</span>
+                                        <input type="file" id="ia-input-upload-json" accept=".json,application/json" style="display:none;">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="ia-actions-bar" style="margin-top:14px;">
+                                <div class="ia-actions-left">
+                                    <button type="button" id="btn-ia-limpar-json" class="btn-ia-action btn-ia-secondary">
+                                        Limpar Campo
+                                    </button>
+                                </div>
+                                <div class="ia-actions-right">
+                                    <button type="button" id="btn-ia-validar-json" class="btn-ia-action btn-ia-primary">
+                                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <circle cx="11" cy="11" r="8"></circle>
+                                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                        </svg>
+                                        Validar e Analisar Dados da IA
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ETAPA 3: PAINEL DE VALIDAÇÃO E REVISÃO CLÍNICA (INICIALMENTE OCULTO) -->
+                        <div id="ia-review-panel" class="ia-review-panel" style="display:none;">
+                            <div class="ia-section-header">
+                                <div class="ia-step-badge ia-step-badge-green">Etapa 3</div>
+                                <div>
+                                    <h3 class="ia-section-title">Validador Clínico & Conferência de Dados</h3>
+                                    <p class="ia-section-subtitle">Revise os alertas e os dados genealógicos identificados antes de aplicar na árvore oficial:</p>
+                                </div>
+                            </div>
+
+                            <!-- Caixas de Erros e Alertas -->
+                            <div id="ia-box-erros" style="display:none;"></div>
+                            <div id="ia-box-alertas" style="display:none;"></div>
+
+                            <!-- Tabela Resumo -->
+                            <div class="ia-preview-table-wrapper">
+                                <div class="ia-preview-table-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                    <div style="display:flex; align-items:center; gap:8px;">
+                                        <span style="font-weight:700; font-size:13px; color:var(--text-main);">Membros Reconhecidos</span>
+                                        <span id="ia-count-preview" class="ia-badge-pill ia-badge-info">0 familiares</span>
+                                    </div>
+                                    <div class="ia-debug-actions" style="display:flex; align-items:center; gap:8px;">
+                                        <button type="button" id="btn-ia-copiar-debug" class="btn-ia-action-debug" title="Copia o diagnóstico estruturado de validação clínica">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>Copiar Diagnóstico
+                                        </button>
+                                        <button type="button" id="btn-ia-baixar-debug" class="btn-ia-action-debug" title="Exporta os dados de validação em formato JSON">
+                                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>Baixar JSON
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="clinical-table ia-preview-table">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:110px;">Código</th>
+                                                <th>Parentesco</th>
+                                                <th style="width:70px;">Sexo</th>
+                                                <th style="width:150px;">Idade / Estado</th>
+                                                <th>Diagnósticos Oncológicos</th>
+                                                <th>Exame Molecular</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="ia-tbody-preview">
+                                            <!-- Populado dinamicamente -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Barra de Ação Final -->
+                            <div class="ia-apply-cta-card">
+                                <div>
+                                    <h4 style="margin:0 0 4px 0; font-size:15px; font-weight:700; color:var(--text-main);">Tudo pronto para desenhar o heredograma?</h4>
+                                    <p style="margin:0; font-size:12px; color:var(--text-muted);">Ao clicar no botão ao lado, a tabela de parentes ativa será preenchida e o heredograma SVG será recalculado instantaneamente.</p>
+                                </div>
+                                <button type="button" id="btn-ia-aplicar-tabela" class="btn-ia-apply-final">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                        <polyline points="20 6 9 17 4 12"></polyline>
+                                    </svg>
+                                    Aplicar na Tabela e Abrir Heredograma
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- TELA 1: TABELA DE PARENTES (ENTRADA DE DADOS) -->
+            <!-- ========================================== -->
+            <div id="view-tabela" class="view-pane is-active-view">
+                <section class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-header-left">
+                            <span style="font-size:13px; font-weight:700; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="9" cy="7" r="4"></circle>
+                                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                                </svg>
+                                Cadastro e História Familiar dos Parentes
+                            </span>
+                        </div>
+
+                        <div class="panel-toolbar">
+                            <!-- Data do Atendimento / Preenchimento -->
+                            <div style="display:flex; align-items:center; gap:6px; margin-right:6px;" title="Data do Atendimento / Preenchimento (utilizada para estimar idades e anos de nascimento)">
+                                <label for="input-data-atendimento" style="font-size:12px; font-weight:700; color:var(--text-muted); white-space:nowrap; display:flex; align-items:center; gap:5px;">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                    Data da Consulta:
+                                </label>
+                                <input type="date" id="input-data-atendimento" class="table-select" style="padding:4px 8px; font-size:12px; font-weight:600; border-radius:6px; height:31px; border-color:var(--accent);">
+                            </div>
+
+                            <button type="button" class="btn btn-primary btn-sm" id="btn-add-parente">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                Adicionar Parente
+                            </button>
+                            
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json" title="Exportar Contrato JSON para IA ou Gabarito">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                                Exportar JSON
+                            </button>
+
+                            <label class="btn btn-secondary btn-sm" style="margin:0; cursor:pointer;" title="Importar JSON de História Familiar">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                                Importar
+                                <input type="file" id="input-import-json" accept=".json" style="display:none;">
+                            </label>
+
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-table" title="Limpar tabela">
+                                Limpar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Descrição do Caso Atual -->
+                    <div style="padding: 8px 18px; font-size:12px; background:rgba(14, 165, 233, 0.05); border-bottom:1px solid var(--border-color); color:var(--text-muted);" id="case-description-text">
+                        Carregando caso clínico...
+                    </div>
+
+                    <!-- Tabela com as 10 Colunas Padronizadas (Apenas Dropdowns e Numéricos) -->
+                    <div class="table-wrapper">
+                        <table class="table-parentes">
+                            <thead>
+                                <tr>
+                                    <th class="col-drag" style="width:28px; min-width:28px; max-width:28px; text-align:center; padding:4px 2px;" title="Reordenar linhas arrastando"></th>
+                                    <th class="col-coda" style="width:1%; white-space:nowrap;" title="Ramo ou Fratria Ancestral com Validação (ex: A1, B1, C2, Z1.A1, Z1.A2)">codA</th>
+                                    <th class="col-codb" style="width:1%; white-space:nowrap; text-align:center;" title="1ª Geração de Descendência (0 = próprio, 1..N = filho)">codB</th>
+                                    <th class="col-codc" style="width:1%; white-space:nowrap; text-align:center;" title="2ª Geração de Descendência (0 = direto, 1..N = neto)">codC</th>
+                                    <th class="col-sexo" style="width:1%; white-space:nowrap;" title="Sexo Biológico (determina Círculo ou Quadrado)">Sexo</th>
+                                    <th class="col-parentesco" style="width:240px; min-width:220px;" title="Parentesco Clínico com o Probando (Reativo ao Sexo)">Parentesco</th>
+                                    <th class="col-idade" style="width:1%; white-space:nowrap; text-align:center;" title="Idade Atual">Idade</th>
+                                    <th class="col-ano" style="width:1%; white-space:nowrap; text-align:center;" title="Ano de Nascimento">Ano Nasc</th>
+                                    <th class="col-vital" style="width:1%; white-space:nowrap;" title="Estado Vital (Vivo ou Falecido)">Estado Vital</th>
+                                    <th class="col-falecimento" style="width:1%; text-align:center; line-height:1.15;" title="Idade ao Falecer (se falecido)">Idade Falecimento</th>
+                                    <th class="col-diags" style="width:100%; min-width:180px;" title="Exames Genéticos e Diagnósticos Oncológicos com Idade ao Diagnóstico">Exames e Diagnósticos</th>
+                                    <th class="col-acoes" style="width:1%; white-space:nowrap; text-align:center;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-parentes">
+                                <!-- Injetado dinamicamente por tabela.js -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- TELA 2: HEREDOGRAMA CLÍNICO EM TELA CHEIA -->
+            <!-- ========================================== -->
+            <div id="view-heredograma" class="view-pane" style="display: none;">
+                <section class="panel-card panel-heredograma-fullscreen">
+                    <div class="panel-header">
+                        <div class="panel-header-left">
+                            <span style="font-size:13px; font-weight:700; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M12 2v8"></path>
+                                    <path d="M5 10H19"></path>
+                                    <rect x="2" y="14" width="6" height="6" rx="1"></rect>
+                                    <circle cx="19" cy="17" r="3"></circle>
+                                    <path d="M5 10v4"></path>
+                                    <path d="M19 10v4"></path>
+                                </svg>
+                                Heredograma Clínico
+                            </span>
+                        </div>
+
+                        <div class="panel-toolbar">
+                            <!-- Alternar Visão: Expandida vs Agrupada -->
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-visao" onclick="HeredogramaEngine.alternarVisao()" title="Alternar entre visualização expandida de todos os membros e visão agrupada com contadores">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>Visão: Expandida
+                            </button>
+
+                            <!-- Ciclo de Grade em 3 Estados: Completa / Apenas Linhas / Oculta (Padrão: Oculta) -->
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-grade" onclick="HeredogramaEngine.cicloGrade()" title="Alternar entre Grade Completa, Apenas Linhas e Grade Oculta" style="color:#64748b; font-weight:700;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path><path d="M9 3v18"></path><path d="M15 3v18"></path></svg>Grade: Oculta
+                            </button>
+
+                            <!-- Ciclo de Detalhamento de Rótulos (A: Completo / B: Só Diagnósticos / C: Só Parentesco / D: Limpo) -->
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-rotulos" onclick="HeredogramaEngine.cicloRotulos()" title="Alternar detalhamento dos rótulos e diagnósticos (Completo, Só Diagnósticos, Só Parentesco, Limpo)" style="color:#4f46e5; font-weight:700;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>Detalhe: Completo
+                            </button>
+
+                            <!-- Controles de Zoom -->
+                            <div style="display:flex; align-items:center; background:var(--bg-app); border:1px solid var(--border-color); border-radius:var(--border-radius-md); padding:2px;">
+                                <button type="button" class="btn btn-secondary btn-sm" style="border:none; padding:4px 8px;" onclick="HeredogramaEngine.zoomOut()" title="Diminuir Zoom">−</button>
+                                <span id="zoom-percentage" style="font-size:11px; font-weight:700; padding:0 6px; min-width:40px; text-align:center;">100%</span>
+                                <button type="button" class="btn btn-secondary btn-sm" style="border:none; padding:4px 8px;" onclick="HeredogramaEngine.zoomIn()" title="Aumentar Zoom">+</button>
+                                <button type="button" class="btn btn-secondary btn-sm" style="border:none; padding:4px 8px;" onclick="HeredogramaEngine.autoFit()" title="Ajustar automaticamente à tela (Auto-Fit)">Enquadrar</button>
+                            </div>
+
+                            <!-- Exportações -->
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="HeredogramaEngine.exportarPNG()" title="Exportar imagem PNG em alta resolução (300 DPI)">
+                                PNG
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="HeredogramaEngine.exportarSVG()" title="Exportar arquivo vetorial SVG puro">
+                                SVG
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="HeredogramaEngine.exportarPDF()" title="Exportar Laudo em PDF A4 Paisagem com ajuste automático">
+                                PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Viewport do SVG com Drag & Pan em Tela Cheia -->
+                    <div class="pedigree-viewport" id="heredograma-export">
+                        <div class="pedigree-svg-container" id="container-pedigree-svg">
+                            <!-- O SVG será renderizado aqui por heredograma.js -->
+                        </div>
+                    </div>
+
+                    <!-- Mini Guia Pedagógico de Convenções (Padrões de Representação) -->
+                    <div class="guide-box">
+                        <strong style="color:var(--text-main);">Padrões de Representação:</strong>
+                        <span class="guide-symbol">
+                            <svg width="14" height="14" viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" fill="#fff" stroke="#333" stroke-width="2"/></svg>
+                            Masculino
+                        </span>
+                        <span class="guide-symbol">
+                            <svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#fff" stroke="#333" stroke-width="2"/></svg>
+                            Feminino
+                        </span>
+                        <span class="guide-symbol">
+                            <svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#d35400" stroke="#333" stroke-width="2"/></svg>
+                            Afetado (Cores Clínicas)
+                        </span>
+                        <span class="guide-symbol">
+                            <svg width="14" height="14" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#fff" stroke="#333" stroke-width="2"/><line x1="2" y1="18" x2="18" y2="2" stroke="#000" stroke-width="2.5"/></svg>
+                            Falecido (/)
+                        </span>
+                        <span class="guide-symbol">
+                            <svg width="14" height="14" viewBox="0 0 20 20"><path d="M 3 17 L 17 3" stroke="#0284c7" stroke-width="3"/><polygon points="17,3 10,5 15,10" fill="#0284c7"/></svg>
+                            Probando
+                        </span>
+                        <span class="guide-symbol">
+                            <svg width="14" height="14" viewBox="0 0 20 20"><polygon points="10,2 18,10 10,18 2,10" fill="#fff" stroke="#333" stroke-width="2"/><text x="10" y="11" font-size="9" text-anchor="middle" dominant-baseline="central" font-weight="bold">3</text></svg>
+                            Grupo (Visão Agrupada)
+                        </span>
+                    </div>
+                </section>
+            </div>
+
+        </main>
+
+    </div>
+
+    <!-- MODAL ESTRUTURADO UNIFICADO: EXAMES GENÉTICOS E DIAGNÓSTICOS (DUAS COLUNAS) -->
+    <div class="modal-overlay" id="modal-diagnosticos">
+        <div class="modal-card modal-card-exames-diags">
+            <div class="modal-header">
+                <div class="modal-header-icon-title">
+                    <span class="modal-icon-badge" style="display:flex; align-items:center; justify-content:center;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    </span>
+                    <div>
+                        <h3 id="modal-diagnosticos-title">Exames e Diagnósticos</h3>
+                        <span class="modal-subtitle">História Clínica &amp; Perfil Genético Molecular</span>
+                    </div>
+                </div>
+                <button type="button" class="modal-close-btn" onclick="TabelaParentes.fecharModalDiagnosticos()" title="Fechar">✕</button>
+            </div>
+            
+            <div class="modal-body modal-body-two-columns">
+                <!-- COLUNA 1: EXAME GENÉTICO MOLECULAR -->
+                <div class="modal-col-exames">
+                    <div class="modal-col-header">
+                        <span class="modal-col-badge badge-molecular">Exame Molecular</span>
+                        <h4 class="modal-col-title">Teste Genético Germinativo</h4>
+                        <p class="modal-col-desc">
+                            Pesquisa de variantes patogênicas ou teste preditivo da mutação familiar.
+                        </p>
+                    </div>
+
+                    <!-- Status do Teste (Default: Sem teste) -->
+                    <div class="form-group-gen">
+                        <label for="modal-gen-status">Resultado do Teste:</label>
+                        <select id="modal-gen-status" class="table-input modal-select-status">
+                            <option value="nao_realizado">Sem teste genético (Padrão)</option>
+                            <option value="positivo">Positivo (+) — Variante Patogênica</option>
+                            <option value="negativo">Negativo (-) — Não Carreador / Normal</option>
+                            <option value="vus">VUS — Variante de Significado Incerto</option>
+                        </select>
+                    </div>
+
+                    <!-- Detalhes do Exame (Gene, Mutação, Variante) -->
+                    <div id="modal-gen-detalhes" style="transition: opacity 0.2s ease;">
+                        <div class="form-group-gen">
+                            <label for="modal-gen-gene">Gene Mutado / Testado:</label>
+                            <input type="text" id="modal-gen-gene" class="table-input" list="datalist-genes-frequentes" placeholder="Ex: BRCA1, TP53, MLH1..." style="text-transform:uppercase; font-weight:600;" autocomplete="off" />
+                            <datalist id="datalist-genes-frequentes">
+                                <option value="BRCA1">
+                                <option value="BRCA2">
+                                <option value="TP53">
+                                <option value="PALB2">
+                                <option value="MLH1">
+                                <option value="MSH2">
+                                <option value="MSH6">
+                                <option value="PMS2">
+                                <option value="PTEN">
+                                <option value="CDH1">
+                                <option value="APC">
+                                <option value="MUTYH">
+                                <option value="ATM">
+                                <option value="CHEK2">
+                                <option value="STK11">
+                                <option value="VHL">
+                                <option value="RET">
+                                <option value="MEN1">
+                            </datalist>
+
+                            <!-- Chips rápidos de seleção dos genes mais comuns em oncogenética -->
+                            <div class="quick-gene-chips">
+                                <button type="button" class="btn-chip-gene" onclick="TabelaParentes.selecionarChipGene('BRCA1')">BRCA1</button>
+                                <button type="button" class="btn-chip-gene" onclick="TabelaParentes.selecionarChipGene('BRCA2')">BRCA2</button>
+                                <button type="button" class="btn-chip-gene" onclick="TabelaParentes.selecionarChipGene('TP53')">TP53</button>
+                                <button type="button" class="btn-chip-gene" onclick="TabelaParentes.selecionarChipGene('MLH1')">MLH1</button>
+                                <button type="button" class="btn-chip-gene" onclick="TabelaParentes.selecionarChipGene('MSH2')">MSH2</button>
+                                <button type="button" class="btn-chip-gene" onclick="TabelaParentes.selecionarChipGene('PALB2')">PALB2</button>
+                            </div>
+                        </div>
+
+                        <div class="form-group-gen">
+                            <label for="modal-gen-variante">Mutação / Variante HGVS (Opcional):</label>
+                            <input type="text" id="modal-gen-variante" class="table-input" placeholder="Ex: c.68_69delAG ou p.Arg337His" />
+                        </div>
+
+                        <!-- Card de Prévia Visual -->
+                        <div class="gen-preview-box" id="modal-gen-preview-box">
+                            <span class="preview-lbl">Notação no Heredograma:</span>
+                            <span class="preview-val" id="modal-gen-preview-text">+ BRCA1</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DIVISOR VERTICAL -->
+                <div class="modal-columns-divider"></div>
+
+                <!-- COLUNA 2: DIAGNÓSTICOS ONCOLÓGICOS -->
+                <div class="modal-col-diags">
+                    <div class="modal-col-header">
+                        <span class="modal-col-badge badge-oncologia">Oncologia</span>
+                        <h4 class="modal-col-title">Diagnósticos Oncológicos (Tumores)</h4>
+                        <p class="modal-col-desc" id="modal-diags-desc-text">
+                            Catálogo oficial do REDCap e idade ao diagnóstico.
+                        </p>
+                    </div>
+
+                    <div id="modal-tumores-list" class="modal-tumores-scroll-list">
+                        <!-- Injetado dinamicamente -->
+                    </div>
+
+                    <button type="button" class="btn-modal-add-tumor" id="btn-modal-add-tumor">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        Adicionar Outro Tumor
+                    </button>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="TabelaParentes.fecharModalDiagnosticos()">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="btn-modal-save-diags">Salvar Exames e Diagnósticos</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIGURAÇÃO DE INTELIGÊNCIA ARTIFICIAL -->
+    <div class="modal-overlay" id="modal-config-api">
+        <div class="modal-card modal-card-api-config">
+            <div class="modal-header">
+                <div class="modal-header-icon-title">
+                    <span class="modal-icon-badge" style="background:rgba(14, 165, 233, 0.12); color:var(--accent); display:flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:8px;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                            <line x1="8" y1="21" x2="16" y2="21"></line>
+                            <line x1="12" y1="17" x2="12" y2="21"></line>
+                        </svg>
+                    </span>
+                    <div>
+                        <h3 id="modal-config-api-title" style="margin:0; font-size:15px; font-weight:700;">Configurações de Inteligência Artificial</h3>
+                        <span class="modal-subtitle" style="font-size:12px; color:var(--text-muted);">Modelos de Linguagem e Motores de Processamento</span>
+                    </div>
+                </div>
+                <button type="button" class="modal-close-btn" onclick="AssistenteIA.fecharModalConfigAPI()" title="Fechar">✕</button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="api-config-intro-box">
+                    <p style="margin:0; font-size:13px; line-height:1.5; color:var(--text-secondary);">
+                        Configure o motor de processamento para extração automatizada de genealogias oncológicas. O sistema suporta processamento em nuvem via Google Gemini ou execução on-premise em servidor local com o Ollama.
+                    </p>
+                </div>
+
+                <!-- SELETOR DE PROVEDOR (GEMINI vs OLLAMA) -->
+                <div class="form-group-gen" style="margin-top:14px; background:var(--bg-secondary, #f8fafc); padding:11px 14px; border-radius:8px; border:1px solid var(--border-color, #e2e8f0);">
+                    <label style="font-weight:700; font-size:12.5px; display:block; margin-bottom:8px; color:var(--text-main);">Provedor do Modelo de IA:</label>
+                    <div style="display:flex; gap:18px; flex-wrap:wrap;">
+                        <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:13px; font-weight:600; color:var(--text-main);">
+                            <input type="radio" name="cfg-ia-provider" id="cfg-provider-gemini" value="gemini" checked onchange="AssistenteIA.alternarProvedorUI('gemini')">
+                            <span>Google Gemini (Nuvem)</span>
+                        </label>
+                        <label style="display:flex; align-items:center; gap:7px; cursor:pointer; font-size:13px; font-weight:600; color:var(--text-main);">
+                            <input type="radio" name="cfg-ia-provider" id="cfg-provider-ollama" value="ollama" onchange="AssistenteIA.alternarProvedorUI('ollama')">
+                            <span>Ollama (Servidor Local / On-Premise)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- SEÇÃO GOOGLE GEMINI -->
+                <div id="secao-cfg-gemini">
+                    <div class="form-group-gen" style="margin-top:14px;">
+                        <label for="cfg-gemini-model" style="font-weight:600; font-size:12.5px; display:block; margin-bottom:6px;">Modelo Google Gemini:</label>
+                        <select id="cfg-gemini-model" class="table-input" style="width:100%; height:38px; border-radius:8px;">
+                            <option value="gemini-3.8-flash">Gemini 3.8 Flash (20 req/dia — Recomendado)</option>
+                            <option value="gemini-3.6-flash">Gemini 3.6 Flash (20 req/dia — Raciocínio Avançado)</option>
+                            <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite (500 req/dia — Alta Capacidade)</option>
+                            <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite (500 req/dia — Alta Capacidade)</option>
+                            <option value="gemini-3-flash-preview">Gemini 3 Flash Preview (20 req/dia)</option>
+                            <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (20 req/dia — Experimental)</option>
+                        </select>
+                        <span style="font-size:11px; color:var(--text-secondary); display:block; margin-top:4px;">* Modelos disponíveis via Google AI Studio. Inclui tolerância automática a falhas de conectividade e contingência transparente.</span>
+                    </div>
+
+                    <div class="form-group-gen" style="margin-top:14px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                            <label for="cfg-gemini-api-key" style="font-weight:600; font-size:12.5px;">Chave de API do Google Gemini (API Key):</label>
+                            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-size:11.5px; text-decoration:none; font-weight:600;">
+                                Obter chave no Google AI Studio ↗
+                            </a>
+                        </div>
+                        <div style="position:relative; display:flex; align-items:center;">
+                            <input type="password" id="cfg-gemini-api-key" class="table-input" placeholder="Insira a chave de API (ex: AIzaSy...)" style="width:100%; height:38px; border-radius:8px; padding-right:42px; font-family:monospace;" />
+                            <button type="button" id="btn-toggle-api-key-vis" title="Mostrar/Ocultar Chave" style="position:absolute; right:10px; background:none; border:none; cursor:pointer; color:var(--text-muted); padding:4px; display:flex; align-items:center;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SEÇÃO OLLAMA (LOCAL / ON-PREMISE) -->
+                <div id="secao-cfg-ollama" style="display:none;">
+                    <div class="form-group-gen" style="margin-top:14px;">
+                        <label for="cfg-ollama-url" style="font-weight:600; font-size:12.5px; display:block; margin-bottom:6px;">Endereço do Servidor Ollama:</label>
+                        <input type="text" id="cfg-ollama-url" class="table-input" value="http://localhost:11434" placeholder="http://localhost:11434 ou https://rge.fmrp.usp.br/ollama" style="width:100%; height:38px; border-radius:8px; font-family:monospace;" />
+                        <span style="font-size:11px; color:var(--text-secondary); display:block; margin-top:4px;">* Padrão local: <code>http://localhost:11434</code>. Servidor institucional: <code>https://rge.fmrp.usp.br/ollama</code>.</span>
+                    </div>
+
+                    <div class="form-group-gen" style="margin-top:14px;">
+                        <label for="cfg-ollama-model" style="font-weight:600; font-size:12.5px; display:block; margin-bottom:6px;">Modelo Local Instalado:</label>
+                        <select id="cfg-ollama-model" class="table-input" style="width:100%; height:38px; border-radius:8px;">
+                            <option value="qwen2.5:7b">Qwen 2.5 7B Instruct (Recomendado — Execução Local)</option>
+                            <option value="qwen2.5:14b">Qwen 2.5 14B Instruct (Alta Precisão Genealógica)</option>
+                            <option value="llama3.1:8b">Llama 3.1 8B Instruct</option>
+                            <option value="deepseek-r1:7b">DeepSeek R1 Distill 7B (Raciocínio Clínico)</option>
+                            <option value="deepseek-r1:14b">DeepSeek R1 Distill 14B</option>
+                        </select>
+                        <span style="font-size:11px; color:var(--text-secondary); display:block; margin-top:4px;">* Execução local offline. O processamento ocorre inteiramente dentro da infraestrutura institucional autorizada.</span>
+                    </div>
+                </div>
+
+                <div id="cfg-api-feedback" class="cfg-api-feedback-box" style="display:none; margin-top:14px;"></div>
+            </div>
+
+            <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <button type="button" id="btn-remover-api-key" class="btn btn-secondary" style="color:var(--danger, #ef4444); border-color:rgba(239, 68, 68, 0.3);" onclick="AssistenteIA.removerChaveAPI()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>Remover Chave
+                </button>
+                <div style="display:flex; gap:10px;">
+                    <button type="button" id="btn-testar-conexao-api" class="btn btn-secondary" onclick="AssistenteIA.testarConexaoAPI()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>Testar Conexão
+                    </button>
+                    <button type="button" id="btn-salvar-config-api" class="btn btn-primary" onclick="AssistenteIA.salvarConfiguracaoAPI()">
+                        Salvar Configuração
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS DA APLICAÇÃO -->
+    <script src="assets/js/presets.js?v=1795388618"></script>
+    <script src="assets/js/heredograma.js?v=1795388618"></script>
+    <script src="assets/js/tabela.js?v=1795388618"></script>
+    <script src="assets/js/ia-prontuario.js?v=1795388618"></script>
+
+    <script>
+        // Inicialização dos Módulos ao Carregar a Página
+        document.addEventListener('DOMContentLoaded', () => {
+            // Configuração do Tema
+            const temaSalvo = localStorage.getItem('pedigree-theme') || 'light';
+            document.documentElement.setAttribute('data-theme', temaSalvo);
+            if (temaSalvo === 'dark') {
+                document.body.classList.add('dark-mode');
+            } else {
+                document.body.classList.remove('dark-mode');
+            }
+            atualizarIconeTema(temaSalvo);
+
+            const btnTheme = document.getElementById('theme-toggle');
+            if (btnTheme) {
+                btnTheme.addEventListener('click', () => {
+                    const atual = document.documentElement.getAttribute('data-theme');
+                    const novo = atual === 'dark' ? 'light' : 'dark';
+                    document.documentElement.setAttribute('data-theme', novo);
+                    if (novo === 'dark') {
+                        document.body.classList.add('dark-mode');
+                    } else {
+                        document.body.classList.remove('dark-mode');
+                    }
+                    localStorage.setItem('pedigree-theme', novo);
+                    atualizarIconeTema(novo);
+
+                    const svg = document.getElementById('pedigree-svg-root');
+                    if (svg) {
+                        if (novo === 'dark') {
+                            svg.classList.add('dark-mode-svg');
+                        } else {
+                            svg.classList.remove('dark-mode-svg');
+                        }
+                    }
+                });
+            }
+
+            // Inicializa Motor de Renderização e Tabela
+            HeredogramaEngine.init('container-pedigree-svg');
+            TabelaParentes.init();
+        });
+
+        function atualizarIconeTema(tema) {
+            const btn = document.getElementById('theme-toggle');
+            if (!btn) return;
+            if (tema === 'dark') {
+                btn.innerHTML = `<svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='5'></circle><line x1='12' y1='1' x2='12' y2='3'></line><line x1='12' y1='21' x2='12' y2='23'></line><line x1='4.22' y1='4.22' x2='5.64' y2='5.64'></line><line x1='18.36' y1='18.36' x2='19.78' y2='19.78'></line><line x1='1' y1='12' x2='3' y2='12'></line><line x1='21' y1='12' x2='23' y2='12'></line><line x1='4.22' y1='19.78' x2='5.64' y2='18.36'></line><line x1='18.36' y1='5.64' x2='19.78' y2='4.22'></line></svg>`;
+            } else {
+                btn.innerHTML = `<svg viewBox='0 0 24 24'><path d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'></path></svg>`;
+            }
+        }
+    </script>
+</body>
+</html>

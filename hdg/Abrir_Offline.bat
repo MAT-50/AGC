@@ -1,0 +1,3 @@
+@echo off
+title Abrindo Construtor de Heredogramas AGC...
+start "" "index.html"
