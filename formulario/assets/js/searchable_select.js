@@ -110,10 +110,13 @@
             const items = [];
             for (let i = 0; i < selectEl.options.length; i++) {
                 const opt = selectEl.options[i];
+                const lbl = opt.textContent.trim();
+                // Ignora opção placeholder completamente vazia para evitar faixa em branco no topo do menu
+                if (opt.value === '' && !lbl) continue;
                 items.push({
                     index: i,
                     value: opt.value,
-                    label: opt.textContent.trim(),
+                    label: lbl,
                     code: opt.dataset.code || (opt.value !== '' ? opt.value : ''),
                     disabled: opt.disabled,
                     isPlaceholder: opt.value === ''

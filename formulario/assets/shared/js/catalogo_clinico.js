@@ -1,4 +1,10 @@
 /**
+ * AGC Analytics — Catálogo Clínico, Dicionário de Parentescos e Resolvedor REDCap
+ * Fonte Canônica Única (shared/js/catalogo_clinico.js)
+ * Consumido por: Formulário/, Gerador com IA/ e História Familiar/
+ */
+
+/**
  * Presets Didáticos e Dicionário Clínico
  * FMRP-USP - Ambulatório de Aconselhamento Genético do Câncer (AGC)
  */
@@ -7,53 +13,300 @@
 // DICIONÁRIO DE DIAGNÓSTICOS E TUMORES (PADRÃO REDCAP ONCOGENÉTICA)
 // ============================================================================
 
-// Lista oficial REDCap para pessoas do sexo Feminino
-const LISTA_TUMORES_REDCAP_FEMININO = [
-    { code: "HIST_DESC", label: "Histórico desconhecido", en: "Don't know", isStatus: true, historyCode: "0" },
-    { code: "SEM_HIST",  label: "Sem histórico",           en: "None listed", isStatus: true, historyCode: "1" },
-    { code: "0", label: "Câncer de Endométrio", en: "Endometrial cancer" },
-    { code: "1", label: "Câncer de Pulmão", en: "Lung cancer" },
-    { code: "2", label: "Melanoma", en: "Melanoma" },
-    { code: "4", label: "Câncer de Rim", en: "Kidney cancer" },
-    { code: "5", label: "Câncer de Mama", en: "Breast cancer" },
-    { code: "6", label: "Câncer de Ovário", en: "Ovarian cancer" },
-    { code: "7", label: "Câncer de Cólon", en: "Colon cancer" },
-    { code: "8", label: "Câncer de Pâncreas", en: "Pancreatic cancer" },
-    { code: "9", label: "Linfoma ou Leucemia", en: "Lymphoma or leukemia" },
-    { code: "10", label: "Outro", en: "Other cancer", isOutro: true },
-    { code: "11", label: "Diagnóstico de Síndrome de Cowden", en: "Cowden Syndrome Diagnosis" },
-    { code: "12", label: "Diagnóstico de Síndrome de Bannayan-Riley-Ruvalcaba", en: "Bannayan-Riley-Ruvalcaba Syndrome Diagnosis" },
-    { code: "13", label: "Câncer Epitelial de Peritônio/Tuba Uterina Confirmado", en: "Epithelial Peritoneal/Fallopian Tube Cancer Confirmed" },
-    { code: "14", label: "Osteossarcoma", en: "Osteosarcoma" },
-    { code: "15", label: "Sarcoma de Partes Moles", en: "Soft Tissue Sarcoma" },
-    { code: "16", label: "Tumor de SNC (Sistema Nervoso Central)", en: "CNS Tumor" },
-    { code: "17", label: "Carcinoma Adrenocortical", en: "Adrenocortical Carcinoma" },
-    { code: "18", label: "Câncer Gástrico", en: "Gastric Cancer" },
-    { code: "19", label: "Diagnóstico de Síndrome de Polipose Juvenil", en: "Juvenile Polyposis Syndrome Diagnosis" },
-    { code: "20", label: "Diagnóstico de Síndrome de Peutz-Jeghers", en: "Peutz-Jeghers Syndrome Diagnosis" },
-    { code: "21", label: "Diagnóstico de Síndrome de von Hippel-Lindau (VHL)", en: "VHL Syndrome Diagnosis" },
-    { code: "22", label: "Câncer de Intestino Delgado", en: "Small Bowel Cancer" },
-    { code: "23", label: "Carcinoma Urotelial", en: "Urothelial Carcinoma" },
-    { code: "24", label: "Carcinoma / Adenoma Sebáceo", en: "Sebaceous Carcinoma/Adenoma" },
-    { code: "25", label: "Câncer de Vias Biliares", en: "Biliary Tract Cancer" },
-    { code: "26", label: "Queratoacantoma", en: "Keratocanthoma" }
-];
+// Lista oficial REDCap para pessoas do sexo Feminino (fonte canônica: shared/schemas/redcap_contracts.json)
+const _REDCAP_CONTRACTS_REF = (typeof window !== 'undefined' && window.AGC_REDCAP_CONTRACTS) ? window.AGC_REDCAP_CONTRACTS : null;
+const LISTA_TUMORES_REDCAP_FEMININO = (_REDCAP_CONTRACTS_REF && Array.isArray(_REDCAP_CONTRACTS_REF.tumores_hf_feminino))
+    ? _REDCAP_CONTRACTS_REF.tumores_hf_feminino.map(item => ({ ...item }))
+    : [
+        { code: "HIST_DESC", label: "Histórico desconhecido", en: "Don't know", isStatus: true, historyCode: "0" },
+        { code: "SEM_HIST",  label: "Sem histórico",           en: "None listed", isStatus: true, historyCode: "1" },
+        { code: "0", label: "Câncer de Endométrio", en: "Endometrial cancer" },
+        { code: "1", label: "Câncer de Pulmão", en: "Lung cancer" },
+        { code: "2", label: "Melanoma", en: "Melanoma" },
+        { code: "4", label: "Câncer de Rim", en: "Kidney cancer" },
+        { code: "5", label: "Câncer de Mama", en: "Breast cancer" },
+        { code: "6", label: "Câncer de Ovário", en: "Ovarian cancer" },
+        { code: "7", label: "Câncer de Cólon", en: "Colon cancer" },
+        { code: "8", label: "Câncer de Pâncreas", en: "Pancreatic cancer" },
+        { code: "9", label: "Linfoma ou Leucemia", en: "Lymphoma or leukemia" },
+        { code: "10", label: "Outro", en: "Other cancer", isOutro: true },
+        { code: "11", label: "Diagnóstico de Síndrome de Cowden", en: "Cowden Syndrome Diagnosis" },
+        { code: "12", label: "Diagnóstico de Síndrome de Bannayan-Riley-Ruvalcaba", en: "Bannayan-Riley-Ruvalcaba Syndrome Diagnosis" },
+        { code: "13", label: "Câncer Epitelial de Peritônio/Tuba Uterina Confirmado", en: "Epithelial Peritoneal/Fallopian Tube Cancer Confirmed" },
+        { code: "14", label: "Osteossarcoma", en: "Osteosarcoma" },
+        { code: "15", label: "Sarcoma de Partes Moles", en: "Soft Tissue Sarcoma" },
+        { code: "16", label: "Tumor de SNC (Sistema Nervoso Central)", en: "CNS Tumor" },
+        { code: "17", label: "Carcinoma Adrenocortical", en: "Adrenocortical Carcinoma" },
+        { code: "18", label: "Câncer Gástrico", en: "Gastric Cancer" },
+        { code: "19", label: "Diagnóstico de Síndrome de Polipose Juvenil", en: "Juvenile Polyposis Syndrome Diagnosis" },
+        { code: "20", label: "Diagnóstico de Síndrome de Peutz-Jeghers", en: "Peutz-Jeghers Syndrome Diagnosis" },
+        { code: "21", label: "Diagnóstico de Síndrome de von Hippel-Lindau (VHL)", en: "VHL Syndrome Diagnosis" },
+        { code: "22", label: "Câncer de Intestino Delgado", en: "Small Bowel Cancer" },
+        { code: "23", label: "Carcinoma Urotelial", en: "Urothelial Carcinoma" },
+        { code: "24", label: "Carcinoma / Adenoma Sebáceo", en: "Sebaceous Carcinoma/Adenoma" },
+        { code: "25", label: "Câncer de Vias Biliares", en: "Biliary Tract Cancer" },
+        { code: "26", label: "Queratoacantoma", en: "Keratocanthoma" }
+    ];
 
-// Lista oficial REDCap para pessoas do sexo Masculino (substitui Câncer de Endométrio por Câncer de Próstata)
-const LISTA_TUMORES_REDCAP_MASCULINO = LISTA_TUMORES_REDCAP_FEMININO.map(item => {
-    if (item.code === "0" || item.label === "Câncer de Endométrio") {
-        return { code: "0", label: "Câncer de Próstata", en: "Prostate cancer" };
-    }
-    return { ...item };
-});
+// Lista oficial REDCap para pessoas do sexo Masculino (derivada da regra canônica em redcap_contracts.json):
+// No REDCap, homens não possuem código 0 (Endométrio) e o código 6 é Câncer de Próstata (no lugar de Ovário).
+const _REGRA_MASC_REF = (_REDCAP_CONTRACTS_REF && _REDCAP_CONTRACTS_REF.regra_sexo_masculino)
+    ? _REDCAP_CONTRACTS_REF.regra_sexo_masculino
+    : { excluir_codigos: ["0"], sobrescrever: { "6": { code: "6", label: "Câncer de Próstata", en: "Prostate cancer" } } };
+
+const LISTA_TUMORES_REDCAP_MASCULINO = LISTA_TUMORES_REDCAP_FEMININO
+    .filter(item => !(_REGRA_MASC_REF.excluir_codigos || ["0"]).includes(String(item.code)))
+    .map(item => {
+        const ov = _REGRA_MASC_REF.sobrescrever && _REGRA_MASC_REF.sobrescrever[String(item.code)];
+        if (ov) {
+            return { ...ov };
+        }
+        return { ...item };
+    });
+
+// Lista combinada para pessoas com sexo Indeterminado ('I')
+const LISTA_TUMORES_REDCAP_INDETERMINADO = (() => {
+    const lista = [];
+    LISTA_TUMORES_REDCAP_FEMININO.forEach(item => {
+        lista.push({ ...item });
+        if (item.code === "6") {
+            lista.push({ code: "6", label: "Câncer de Próstata", en: "Prostate cancer" });
+        }
+    });
+    return lista;
+})();
 
 /**
  * Retorna a lista oficial de diagnósticos REDCap de acordo com o sexo da pessoa.
- * Se sexo for "M", retorna a lista masculina (com Próstata no lugar de Endométrio).
- * Caso contrário, retorna a lista feminina.
+ * Se sexo for "M", retorna a lista masculina (sem código 0, com Próstata no código 6).
+ * Se sexo for "I" (indeterminado), inclui opções femininas e Próstata.
+ * Caso contrário ("F"), retorna a lista feminina.
  */
 function obterListaTumoresPorSexo(sexo) {
-    return (sexo === "M") ? LISTA_TUMORES_REDCAP_MASCULINO : LISTA_TUMORES_REDCAP_FEMININO;
+    const s = (sexo || "").toUpperCase().trim();
+    if (s === "M") return LISTA_TUMORES_REDCAP_MASCULINO;
+    if (s === "I") return LISTA_TUMORES_REDCAP_INDETERMINADO;
+    return LISTA_TUMORES_REDCAP_FEMININO;
+}
+
+/**
+ * Normaliza string para matching robusto (sem acentos, minúscula, sem espaços extras)
+ */
+function _normTumorStr(str) {
+    return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/^\d+,\s*/, "")
+        .trim();
+}
+
+/**
+ * Resolve e padroniza um objeto de diagnóstico para compatibilidade total
+ * entre o Gerador de Heredogramas (heredograma.js) e o Formulário / REDCap (redcap_calibrador_hf.js).
+ * - Preenche simultaneamente `codigo` (Formulário/REDCap) e `code` (Gerador/Heredograma)
+ * - Preenche `outro` (Formulário/REDCap) e preserva `outroTexto` (Gerador) sem duplicar rótulos no SVG
+ * - Mapeia sinônimos clínicos (Intestino/Reto -> 7, Bexiga -> 23, Próstata -> 6 em M, etc.)
+ * - Mapeia tumores específicos fora dos 25 códigos REDCap para codigo "10" + outro "<nome específico>"
+ */
+function resolverDiagnosticoRedcap(diag, sexo = "F") {
+    if (!diag) {
+        return {
+            tumor: "Sem histórico",
+            codigo: "SEM_HIST",
+            code: "SEM_HIST",
+            isStatus: true,
+            idade: null,
+            outro: "",
+            outroTexto: ""
+        };
+    }
+
+    const s = (sexo || "F").toUpperCase().trim();
+    let rawTumor = String(diag.tumor || diag.nome || diag.label || "").trim();
+    let rawCode = String(diag.codigo !== undefined && diag.codigo !== null ? diag.codigo : (diag.code !== undefined && diag.code !== null ? diag.code : "")).trim();
+    let rawOutro = String(diag.outro || diag.outroTexto || "").trim();
+    const idadeVal = (diag.idade !== null && diag.idade !== undefined && diag.idade !== "" && !isNaN(Number(diag.idade)))
+        ? parseInt(diag.idade, 10)
+        : null;
+
+    const normTumor = _normTumorStr(rawTumor);
+    const normCode = rawCode.toUpperCase();
+
+    // 1. Status clínicos (Histórico desconhecido / Sem histórico)
+    if (
+        normCode === "HIST_DESC" || normCode === "0_DESC" ||
+        normTumor === "historico desconhecido" || normTumor === "don't know" ||
+        normTumor === "dont know" || normTumor === "desconhecido"
+    ) {
+        return {
+            tumor: "Histórico desconhecido",
+            codigo: "HIST_DESC",
+            code: "HIST_DESC",
+            isStatus: true,
+            idade: null,
+            outro: "",
+            outroTexto: ""
+        };
+    }
+
+    if (
+        !rawTumor && !rawCode ||
+        normCode === "SEM_HIST" || normCode === "1_NONE" ||
+        normTumor === "sem historico" || normTumor === "none listed" ||
+        normTumor === "sem neoplasias relatadas"
+    ) {
+        return {
+            tumor: "Sem histórico",
+            codigo: "SEM_HIST",
+            code: "SEM_HIST",
+            isStatus: true,
+            idade: null,
+            outro: "",
+            outroTexto: ""
+        };
+    }
+
+    // 2. Extração de texto embutido em "Outro: X" ou "Outro (X)"
+    let isGenericOutro = (normTumor === "outro" || normTumor === "outros" || normTumor === "outro cancer");
+    if (!rawOutro && rawTumor) {
+        const mOutro = rawTumor.match(/^(?:outros?(?:\s+c[aâ]ncer)?)\s*(?::\s*|\((.+)\)$)(.*)$/i);
+        if (mOutro) {
+            rawOutro = (mOutro[1] || mOutro[2] || "").trim().replace(/\)$/, "").trim();
+            isGenericOutro = true;
+            rawTumor = "Outro";
+        }
+    }
+
+    // 3. Correção defensiva de código legado incorreto para Próstata (code "0" em homens -> "6")
+    if (s === "M" && rawCode === "0" && normTumor.includes("prostat")) {
+        rawCode = "6";
+    }
+
+    // 4. Se explicitamente genérico "Outro", tenta primeiro ver se o texto especificado é um tumor oficial
+    if (isGenericOutro) {
+        return {
+            tumor: "Outro",
+            codigo: "10",
+            code: "10",
+            isStatus: false,
+            idade: idadeVal,
+            outro: rawOutro,
+            outroTexto: rawOutro
+        };
+    }
+
+    // 5. Matching exato contra o catálogo oficial REDCap do sexo
+    const listaSexo = obterListaTumoresPorSexo(s);
+    const nomeNormLegado = _normTumorStr(normalizarNomeTumor(rawTumor));
+
+    let matchOficial = listaSexo.find(item => !item.isStatus && item.code !== "10" && (
+        _normTumorStr(item.label) === normTumor ||
+        _normTumorStr(item.label) === nomeNormLegado ||
+        (item.en && _normTumorStr(item.en) === normTumor)
+    ));
+
+    if (matchOficial) {
+        return {
+            tumor: rawTumor,
+            codigo: matchOficial.code,
+            code: matchOficial.code,
+            isStatus: false,
+            idade: idadeVal,
+            outro: "",
+            outroTexto: ""
+        };
+    }
+
+    // 6. Matching por sinônimos clínicos e subtipos (ex: "Câncer de Intestino", "Câncer de Bexiga", "Câncer de Rim (Células Claras)")
+    let codigoDeduzido = "";
+
+    if (normTumor.includes("cowden")) codigoDeduzido = "11";
+    else if (normTumor.includes("bannayan")) codigoDeduzido = "12";
+    else if (normTumor.includes("polipose juvenil")) codigoDeduzido = "19";
+    else if (normTumor.includes("peutz")) codigoDeduzido = "20";
+    else if (normTumor.includes("hippel") || /\bvhl\b/.test(normTumor)) codigoDeduzido = "21";
+    else if (normTumor.includes("periton") || /\btuba\b/.test(normTumor) || normTumor.includes("trompa")) codigoDeduzido = "13";
+    else if (normTumor.includes("osteossarcoma") || normTumor === "osteo") codigoDeduzido = "14";
+    else if (normTumor.includes("sarcoma")) codigoDeduzido = "15";
+    else if (/\bsnc\b/.test(normTumor) || normTumor.includes("sistema nervoso") || normTumor.includes("cerebr") || normTumor.includes("glioblast") || normTumor.includes("astrocit") || normTumor.includes("meduloblast") || normTumor.includes("plexo coroide")) codigoDeduzido = "16";
+    else if ((normTumor.includes("adrenocortical") || normTumor.includes("suprarrenal") || normTumor.includes("adrenal")) && !normTumor.includes("feocromocitoma")) codigoDeduzido = "17";
+    else if (normTumor.includes("gastric") || normTumor.includes("estomago")) codigoDeduzido = "18";
+    else if (normTumor.includes("intestino delgado") || normTumor.includes("int. delgado") || normTumor.includes("duodeno") || normTumor.includes("jejuno") || /\bileo\b/.test(normTumor)) codigoDeduzido = "22";
+    else if (normTumor.includes("urotelial") || normTumor.includes("bexiga") || normTumor.includes("ureter") || normTumor.includes("pelve renal")) codigoDeduzido = "23";
+    else if (normTumor.includes("sebaceo")) codigoDeduzido = "24";
+    else if (normTumor.includes("vias biliares") || normTumor.includes("colangiocarcinoma") || normTumor.includes("vesicula biliar")) codigoDeduzido = "25";
+    else if (normTumor.includes("queratoacantoma") || normTumor.includes("ceratoacantoma")) codigoDeduzido = "26";
+    else if (normTumor.includes("mama")) codigoDeduzido = "5";
+    else if (normTumor.includes("ovario")) codigoDeduzido = (s === "M") ? "10" : "6";
+    else if (normTumor.includes("prostat")) codigoDeduzido = (s === "F") ? "10" : "6";
+    else if (normTumor.includes("colon") || /\breto\b/.test(normTumor) || normTumor.includes("retossigmoide") || normTumor.includes("colorretal") || normTumor.includes("intestino") || /\bceco\b/.test(normTumor) || normTumor.includes("sigmoide")) codigoDeduzido = "7";
+    else if (normTumor.includes("pancrea")) codigoDeduzido = "8";
+    else if (normTumor.includes("linfoma") || normTumor.includes("leucemia")) codigoDeduzido = "9";
+    else if (normTumor.includes("pulmao") || normTumor.includes("pulmonar")) codigoDeduzido = "1";
+    else if (normTumor.includes("melanoma") && !normTumor.includes("nao melanoma") && !normTumor.includes("nao-melanoma") && !normTumor.includes("n-mel")) codigoDeduzido = "2";
+    else if (/\brim\b/.test(normTumor) || normTumor.includes("renal")) codigoDeduzido = "4";
+    else if ((normTumor.includes("endometrio") || (/\butero\b/.test(normTumor) && !normTumor.includes("colo"))) && s !== "M") codigoDeduzido = "0";
+
+    // Se ainda não achou pelo texto, verifica se rawCode já é um código REDCap numérico válido para o sexo
+    if (!codigoDeduzido && rawCode && /^\d+$/.test(rawCode) && rawCode !== "10") {
+        const existeParaSexo = listaSexo.some(item => !item.isStatus && item.code === rawCode);
+        if (existeParaSexo) {
+            codigoDeduzido = rawCode;
+        }
+    }
+
+    if (codigoDeduzido && codigoDeduzido !== "10") {
+        return {
+            tumor: rawTumor,
+            codigo: codigoDeduzido,
+            code: codigoDeduzido,
+            isStatus: false,
+            idade: idadeVal,
+            outro: "",
+            outroTexto: ""
+        };
+    }
+
+    // 7. Fallback oficial REDCap: tumor específico fora dos 25 códigos -> codigo "10" + outro com o nome específico
+    // Preserva `tumor` com o nome específico para cores/legendas do heredograma e envia `outro` para *_othercan no REDCap.
+    return {
+        tumor: rawTumor,
+        codigo: "10",
+        code: "10",
+        isStatus: false,
+        idade: idadeVal,
+        outro: rawOutro || rawTumor,
+        outroTexto: ""
+    };
+}
+
+/**
+ * Normaliza toda uma lista de parentes garantindo códigos REDCap, `history_code` e campos de compatibilidade.
+ */
+function normalizarParentesRedcap(parentes) {
+    if (!Array.isArray(parentes)) return [];
+    return parentes.map(p => {
+        const clone = Object.assign({}, p);
+        const sexo = (clone.sexo || "F").toUpperCase().trim();
+        const diagsOrig = Array.isArray(clone.diags) ? clone.diags : [];
+        let diagsResolvidos = diagsOrig.map(d => resolverDiagnosticoRedcap(d, sexo));
+
+        const temTumorReal = diagsResolvidos.some(d => !d.isStatus && d.codigo !== "SEM_HIST" && d.codigo !== "HIST_DESC");
+        if (temTumorReal) {
+            diagsResolvidos = diagsResolvidos.filter(d => !d.isStatus && d.codigo !== "SEM_HIST" && d.codigo !== "HIST_DESC");
+            clone.history_code = "2";
+        } else if (diagsResolvidos.some(d => d.codigo === "HIST_DESC")) {
+            diagsResolvidos = [resolverDiagnosticoRedcap({ codigo: "HIST_DESC", tumor: "Histórico desconhecido" }, sexo)];
+            clone.history_code = "0";
+        } else {
+            diagsResolvidos = [resolverDiagnosticoRedcap({ codigo: "SEM_HIST", tumor: "Sem histórico" }, sexo)];
+            clone.history_code = "1";
+        }
+
+        clone.diags = diagsResolvidos;
+        return clone;
+    });
 }
 
 /**
@@ -199,6 +452,8 @@ const PALETA_CORES_TUMORES = {
 if (typeof window !== 'undefined') {
     window.PALETA_CORES_TUMORES = PALETA_CORES_TUMORES;
     window.normalizarNomeTumor = normalizarNomeTumor;
+    window.resolverDiagnosticoRedcap = resolverDiagnosticoRedcap;
+    window.normalizarParentesRedcap = normalizarParentesRedcap;
 }
 
 // Lista Padronizada de Parentescos para o Dropdown com Grau de Parentesco e Sexo
@@ -622,322 +877,21 @@ function flexionarGeneroParentesco(parentesco, novoSexo) {
 }
 
 // Casos Clínicos Emblemáticos para Demonstrações em Aula (Presets Didáticos)
-const CASOS_DIDATICOS = {
-    hboc: {
-        nome: "Caso 1 • Síndrome HBOC Clássica (BRCA1/2)",
-        descricao: "Probando com Câncer de Mama jovem, mãe com Câncer de Mama bilateral e tia com Câncer de Ovário.",
-        parentes: [
-            { codA: "A1", codB: 0, codC: 0, parentesco: "Probando (Paciente)", sexo: "F", idade: 42, anoNasc: 1984, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Câncer de Mama", idade: 40 }], exameGenetico: { status: "positivo", gene: "BRCA1", variante: "c.68_69delAG" } },
-            { codA: "Z1.A1", codB: 0, codC: 0, parentesco: "Cônjuge do Probando", sexo: "M", idade: 44, anoNasc: 1982, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "A1", codB: 1, codC: 0, parentesco: "Filha", sexo: "F", idade: 16, anoNasc: 2010, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "A1", codB: 2, codC: 0, parentesco: "Filho", sexo: "M", idade: 12, anoNasc: 2014, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "A2", codB: 0, codC: 0, parentesco: "Irmã", sexo: "F", idade: 38, anoNasc: 1988, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "negativo", gene: "BRCA1", variante: "c.68_69delAG" } },
-            { codA: "B1", codB: 0, codC: 0, parentesco: "Pai", sexo: "M", idade: 70, anoNasc: 1956, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "C1", codB: 0, codC: 0, parentesco: "Mãe", sexo: "F", idade: 52, anoNasc: 1958, estadoVital: "Falecido", idadeMorte: 52, diags: [{ tumor: "Câncer de Mama", idade: 45 }, { tumor: "Câncer de Mama", idade: 48 }], exameGenetico: { status: "positivo", gene: "BRCA1", variante: "c.68_69delAG" } },
-            { codA: "C2", codB: 0, codC: 0, parentesco: "Tia Materna 1", sexo: "F", idade: 60, anoNasc: 1966, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Câncer de Ovário", idade: 54 }], exameGenetico: { status: "positivo", gene: "BRCA1", variante: "c.68_69delAG" } },
-            { codA: "F1", codB: 0, codC: 0, parentesco: "Avô Materno", sexo: "M", idade: 78, anoNasc: 1932, estadoVital: "Falecido", idadeMorte: 78, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "G1", codB: 0, codC: 0, parentesco: "Avó Materna", sexo: "F", idade: 72, anoNasc: 1935, estadoVital: "Falecido", idadeMorte: 72, diags: [{ tumor: "Câncer de Mama", idade: 65 }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } }
-        ]
-    },
-    lynch: {
-        nome: "Caso 2 • Síndrome de Lynch (Critérios de Amsterdam)",
-        descricao: "Três familiares em 2 gerações consecutivas com Câncer de Cólon e Câncer de Endométrio (um deles com < 50 anos).",
-        parentes: [
-            { codA: "A1", codB: 0, codC: 0, parentesco: "Probando (Paciente)", sexo: "M", idade: 44, anoNasc: 1982, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Câncer de Cólon", idade: 41 }], exameGenetico: { status: "positivo", gene: "MSH2", variante: "" } },
-            { codA: "A2", codB: 0, codC: 0, parentesco: "Irmão", sexo: "M", idade: 40, anoNasc: 1986, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "B1", codB: 0, codC: 0, parentesco: "Pai", sexo: "M", idade: 48, anoNasc: 1954, estadoVital: "Falecido", idadeMorte: 48, diags: [{ tumor: "Câncer de Cólon", idade: 45 }], exameGenetico: { status: "positivo", gene: "MSH2", variante: "" } },
-            { codA: "C1", codB: 0, codC: 0, parentesco: "Mãe", sexo: "F", idade: 68, anoNasc: 1958, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "B2", codB: 0, codC: 0, parentesco: "Tio Paterno 1", sexo: "M", idade: 58, anoNasc: 1968, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Câncer de Cólon", idade: 50 }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "B3", codB: 0, codC: 0, parentesco: "Tia Paterna 1", sexo: "F", idade: 55, anoNasc: 1971, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Câncer de Endométrio", idade: 46 }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "B2", codB: 1, codC: 0, parentesco: "Primo Paterno 1", sexo: "M", idade: 28, anoNasc: 1998, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "D1", codB: 0, codC: 0, parentesco: "Avô Paterno", sexo: "M", idade: 66, anoNasc: 1928, estadoVital: "Falecido", idadeMorte: 66, diags: [{ tumor: "Câncer de Cólon", idade: 60 }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } }
-        ]
-    },
-    lfs: {
-        nome: "Caso 3 • Síndrome de Li-Fraumeni (Chompret)",
-        descricao: "Probando com sarcoma e múltiplos tumores primários em idade jovem.",
-        parentes: [
-            { codA: "A1", codB: 0, codC: 0, parentesco: "Probando (Paciente)", sexo: "F", idade: 24, anoNasc: 2002, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Osteossarcoma", idade: 18 }, { tumor: "Câncer de Mama", idade: 23 }], exameGenetico: { status: "positivo", gene: "TP53", variante: "p.Arg337His" } },
-            { codA: "A2", codB: 0, codC: 0, parentesco: "Irmão", sexo: "M", idade: 20, anoNasc: 2006, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "B1", codB: 0, codC: 0, parentesco: "Pai", sexo: "M", idade: 52, anoNasc: 1974, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "C1", codB: 0, codC: 0, parentesco: "Mãe", sexo: "F", idade: 36, anoNasc: 1970, estadoVital: "Falecido", idadeMorte: 36, diags: [{ tumor: "Câncer de Mama", idade: 31 }, { tumor: "Tumor de SNC (Sistema Nervoso Central)", idade: 35 }], exameGenetico: { status: "positivo", gene: "TP53", variante: "p.Arg337His" } },
-            { codA: "C2", codB: 0, codC: 0, parentesco: "Tia Materna 1", sexo: "F", idade: 20, anoNasc: 1978, estadoVital: "Falecido", idadeMorte: 20, diags: [{ tumor: "Sarcoma de Partes Moles", idade: 19 }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } },
-            { codA: "F1", codB: 0, codC: 0, parentesco: "Avô Materno", sexo: "M", idade: 45, anoNasc: 1945, estadoVital: "Falecido", idadeMorte: 45, diags: [{ tumor: "Carcinoma Adrenocortical", idade: 42 }], exameGenetico: { status: "nao_realizado", gene: "", variante: "" } }
-        ]
-    },
-    avalia_tio_avo: {
-        nome: "Caso 4 • Ramo Estendido (Tio-Avô e Primo da Mãe)",
-        descricao: "Demonstração do exemplo clínico de codificação estendida com F2 e F2.1.",
-        parentes: [
-            { codA: "A1", codB: 0, codC: 0, parentesco: "Probando (Paciente)", sexo: "F", idade: 35, anoNasc: 1991, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }] },
-            { codA: "B1", codB: 0, codC: 0, parentesco: "Pai", sexo: "M", idade: 64, anoNasc: 1962, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }] },
-            { codA: "C1", codB: 0, codC: 0, parentesco: "Mãe", sexo: "F", idade: 62, anoNasc: 1964, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }] },
-            { codA: "F1", codB: 0, codC: 0, parentesco: "Avô Materno", sexo: "M", idade: 75, anoNasc: 1935, estadoVital: "Falecido", idadeMorte: 75, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }] },
-            { codA: "F2", codB: 0, codC: 0, parentesco: "Tia-Avó Materna", sexo: "F", idade: 68, anoNasc: 1938, estadoVital: "Falecido", idadeMorte: 68, diags: [{ tumor: "Câncer de Cólon", idade: 60 }] },
-            { codA: "F2", codB: 1, codC: 0, parentesco: "Filho de Tio-Avô Mat. (Primo da Mãe)", sexo: "M", idade: 50, anoNasc: 1976, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Câncer de Próstata", idade: 48 }] }
-        ]
-    },
-    complexo_reconstituido: {
-        nome: "Caso 5 • Família Reconstituída (Stress Test Fixo)",
-        descricao: "Estrutura abrangente de 4 gerações com múltiplos casamentos: Bisavós, Avós paternos/maternos, Tio-Avô, Pais, Madrasta com 3 Meios-Irmãos, Padrasto com 2 Meios-Irmãos, Tios com Cônjuges e Primos, Probando com Cônjuge e Filhos, Irmãos com Sobrinhos e Neto.",
-        parentes: [
-            // Geração I: Bisavós (Linha 1)
-            { codA: "H1", codB: 0, codC: 0, parentesco: "Bisavô Paterno", sexo: "M", idade: 92, anoNasc: 1908, estadoVital: "Falecido", idadeMorte: 82, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "I1", codB: 0, codC: 0, parentesco: "Bisavó Paterna", sexo: "F", idade: 90, anoNasc: 1910, estadoVital: "Falecido", idadeMorte: 75, diags: [{ tumor: "Câncer Gástrico", idade: 70 }] },
 
-            // Geração II: Avós e Tios-Avós (Linha 3)
-            { codA: "D1", codB: 0, codC: 0, parentesco: "Avô Paterno", sexo: "M", idade: 72, anoNasc: 1932, estadoVital: "Falecido", idadeMorte: 68, diags: [{ tumor: "Câncer de Cólon", idade: 62 }] },
-            { codA: "E1", codB: 0, codC: 0, parentesco: "Avó Paterna", sexo: "F", idade: 70, anoNasc: 1934, estadoVital: "Falecido", idadeMorte: 70, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "F1", codB: 0, codC: 0, parentesco: "Avô Materno", sexo: "M", idade: 75, anoNasc: 1935, estadoVital: "Falecido", idadeMorte: 75, diags: [{ tumor: "Câncer de Próstata", idade: 70 }] },
-            { codA: "G1", codB: 0, codC: 0, parentesco: "Avó Materna", sexo: "F", idade: 73, anoNasc: 1937, estadoVital: "Falecido", idadeMorte: 58, diags: [{ tumor: "Câncer de Mama", idade: 52 }] },
-            { codA: "F2", codB: 0, codC: 0, parentesco: "Tia-Avó Materna", sexo: "F", idade: 68, anoNasc: 1940, estadoVital: "Falecido", idadeMorte: 65, diags: [{ tumor: "Câncer de Ovário", idade: 60 }] },
-            { codA: "F2", codB: 1, codC: 0, parentesco: "Filho de Tio-Avô Mat. (Primo da Mãe)", sexo: "M", idade: 54, anoNasc: 1972, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-
-            // Geração III: Pais, Madrasta, Padrasto, Tios Paternos e Maternos (Linha 5)
-            { codA: "B1", codB: 0, codC: 0, parentesco: "Pai", sexo: "M", idade: 56, anoNasc: 1958, estadoVital: "Falecido", idadeMorte: 54, diags: [{ tumor: "Câncer de Cólon", idade: 49 }] },
-            { codA: "C1", codB: 0, codC: 0, parentesco: "Mãe", sexo: "F", idade: 66, anoNasc: 1960, estadoVital: "Vivo", diags: [{ tumor: "Câncer de Mama", idade: 58 }] },
-            { codA: "Z1.B1", codB: 0, codC: 0, isConjuge: true, parceiro: "B1", parentesco: "Madrasta", sexo: "F", idade: 60, anoNasc: 1966, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "Z1.C1", codB: 0, codC: 0, isConjuge: true, parceiro: "C1", parentesco: "Padrasto", sexo: "M", idade: 68, anoNasc: 1958, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "B2", codB: 0, codC: 0, parentesco: "Tio Paterno 1", sexo: "M", idade: 62, anoNasc: 1964, estadoVital: "Vivo", diags: [{ tumor: "Câncer de Cólon", idade: 55 }] },
-            { codA: "Z1.B2", codB: 0, codC: 0, isConjuge: true, parceiro: "B2", parentesco: "Cônjuge do Tio Paterno 1", sexo: "F", idade: 60, anoNasc: 1966, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "C2", codB: 0, codC: 0, parentesco: "Tia Materna 1", sexo: "F", idade: 58, anoNasc: 1968, estadoVital: "Vivo", diags: [{ tumor: "Câncer de Endométrio", idade: 50 }] },
-            { codA: "Z1.C2", codB: 0, codC: 0, isConjuge: true, parceiro: "C2", parentesco: "Cônjuge da Tia Materna 1", sexo: "M", idade: 60, anoNasc: 1966, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-
-            // Geração IV: Probando, Irmãos, Meios-Irmãos, Primos (Linha 9)
-            { codA: "A1", codB: 0, codC: 0, parentesco: "Probando (Paciente)", sexo: "F", idade: 42, anoNasc: 1984, estadoVital: "Vivo", diags: [{ tumor: "Câncer de Mama", idade: 38 }, { tumor: "Câncer de Ovário", idade: 41 }] },
-            { codA: "Z1.A1", codB: 0, codC: 0, isConjuge: true, parceiro: "A1", parentesco: "Cônjuge do Probando", sexo: "M", idade: 44, anoNasc: 1982, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "A2", codB: 0, codC: 0, parentesco: "Irmão", sexo: "M", idade: 39, anoNasc: 1987, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "Z1.A2", codB: 0, codC: 0, isConjuge: true, parceiro: "A2", parentesco: "Esposa do Irmão", sexo: "F", idade: 37, anoNasc: 1989, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "B1", codB: 1, codC: 0, parentesco: "Meio-Irmão Paterno", sexo: "M", idade: 32, anoNasc: 1994, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "B1", codB: 2, codC: 0, parentesco: "Meio-Irmão Paterno", sexo: "F", idade: 30, anoNasc: 1996, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "B1", codB: 3, codC: 0, parentesco: "Meio-Irmão Paterno", sexo: "M", idade: 28, anoNasc: 1998, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "C1", codB: 1, codC: 0, parentesco: "Meio-Irmão Materno", sexo: "F", idade: 26, anoNasc: 2000, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "C1", codB: 2, codC: 0, parentesco: "Meio-Irmão Materno", sexo: "M", idade: 24, anoNasc: 2002, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "B2", codB: 1, codC: 0, parentesco: "Primo Paterno 1", sexo: "M", idade: 33, anoNasc: 1993, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "B2", codB: 2, codC: 0, parentesco: "Primo Paterno 2", sexo: "F", idade: 31, anoNasc: 1995, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "C2", codB: 1, codC: 0, parentesco: "Primo Materno 1", sexo: "F", idade: 29, anoNasc: 1997, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-
-            // Geração V: Filhos e Sobrinhos (Linha 11)
-            { codA: "A1", codB: 1, codC: 0, parentesco: "Filho", sexo: "M", idade: 20, anoNasc: 2006, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "Z1.A1", codB: 1, codC: 0, isConjuge: true, parceiro: "A1.1", parentesco: "Cônjuge do Filho", sexo: "F", idade: 20, anoNasc: 2006, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "A1", codB: 2, codC: 0, parentesco: "Filha", sexo: "F", idade: 15, anoNasc: 2011, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "A2", codB: 1, codC: 0, parentesco: "Sobrinho", sexo: "M", idade: 12, anoNasc: 2014, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-            { codA: "A2", codB: 2, codC: 0, parentesco: "Sobrinha", sexo: "F", idade: 9, anoNasc: 2017, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] },
-
-            // Geração VI: Netos do Probando (Linha 13)
-            { codA: "A1", codB: 1, codC: 1, parentesco: "Neto", sexo: "M", idade: 1, anoNasc: 2025, estadoVital: "Vivo", diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true }] }
-        ]
-    },
-    branco: {
-        nome: "Caso 6 • Tabela Limpa (Apenas Probando)",
-        descricao: "Inicia com uma folha em branco contendo apenas o indivíduo probando.",
-        parentes: [
-            { codA: "A1", codB: 0, codC: 0, parentesco: "Probando (Paciente)", sexo: "F", idade: 40, anoNasc: 1986, estadoVital: "Vivo", idadeMorte: null, diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }] }
-        ]
-    }
-};
-
-// ============================================================================
-// GERADOR DINÂMICO DE CASOS COMPLEXOS (STRESS TEST ALEATÓRIO)
-// ============================================================================
-const GeradorCasosAleatorios = {
-    nomesTumoresFemininos: [
-        "Câncer de Mama", "Câncer de Ovário", "Câncer de Endométrio", 
-        "Câncer de Cólon", "Câncer Gástrico", "Câncer de Pâncreas", 
-        "Melanoma", "Câncer de Rim", "Tumor de SNC (Sistema Nervoso Central)", 
-        "Osteossarcoma", "Sarcoma de Partes Moles"
-    ],
-    nomesTumoresMasculinos: [
-        "Câncer de Próstata", "Câncer de Cólon", "Câncer Gástrico", 
-        "Câncer de Pâncreas", "Melanoma", "Câncer de Rim", 
-        "Câncer de Mama", "Tumor de SNC (Sistema Nervoso Central)", 
-        "Osteossarcoma", "Sarcoma de Partes Moles"
-    ],
-
-    sortearElemento: function(arr) {
-        return arr[Math.floor(Math.random() * arr.length)];
-    },
-
-    sortearInteiro: function(min, max) {
-        return Math.floor(Math.random() * (max - min + 1)) + min;
-    },
-
-    gerarDiagnosticosAleatorios: function(sexo, idadeAtualOuMorte, forcarAfetado = false) {
-        // ~45% de chance de ser afetado (ou forçado)
-        const chanceAfetado = forcarAfetado || (Math.random() < 0.45);
-        if (!chanceAfetado) {
-            return [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }];
-        }
-
-        const pool = (sexo === "M") ? this.nomesTumoresMasculinos : this.nomesTumoresFemininos;
-        // 70% chance de 1 tumor, 24% chance de 2 tumores, 6% chance de 3 tumores (para fatiamento)
-        const rMulti = Math.random();
-        const numTumores = rMulti < 0.70 ? 1 : (rMulti < 0.94 ? 2 : 3);
-        const tumoresUsados = [];
-        const diags = [];
-
-        for (let i = 0; i < numTumores; i++) {
-            let tumor = this.sortearElemento(pool);
-            if (tumoresUsados.includes(tumor) && pool.length > 2) {
-                const restante = pool.filter(t => !tumoresUsados.includes(t));
-                if (restante.length > 0) tumor = this.sortearElemento(restante);
-            }
-            tumoresUsados.push(tumor);
-
-            const idadeMax = Math.max(18, (idadeAtualOuMorte || 50) - 2);
-            const idadeMin = Math.max(16, idadeMax - 25);
-            const idadeDiag = this.sortearInteiro(idadeMin, idadeMax);
-            diags.push({ tumor: tumor, idade: idadeDiag });
-        }
-
-        return diags;
-    },
-
-    gerarCasoExtremo: function() {
-        const anoAtual = new Date().getFullYear();
-        const parentes = [];
-
-        // Idades base coerentes biologicamente
-        const idadeProbando = this.sortearInteiro(35, 48);
-        const anoNascProbando = anoAtual - idadeProbando;
-        const idadePai = idadeProbando + this.sortearInteiro(22, 28);
-        const anoNascPai = anoAtual - idadePai;
-        const idadeAvo = idadePai + this.sortearInteiro(22, 28);
-        const anoNascAvo = anoAtual - idadeAvo;
-        const idadeBisavo = idadeAvo + this.sortearInteiro(20, 25);
-        const anoNascBisavo = anoAtual - idadeBisavo;
-
-        const sexoProbando = Math.random() < 0.5 ? "F" : "M";
-        const sexoConjugeProbando = (sexoProbando === "F") ? "M" : "F";
-
-        // Helper para criar parente com integridade de dados
-        const criarParente = (codA, codB, codC, parentesco, sexo, anoNasc, opts = {}) => {
-            const isFalecido = opts.forcarFalecido !== undefined 
-                ? opts.forcarFalecido 
-                : (anoAtual - anoNasc > 70 ? Math.random() < 0.75 : Math.random() < 0.25);
-            
-            const idadeCalculada = anoAtual - anoNasc;
-            let idadeMorte = null;
-            let idadeFinal = idadeCalculada;
-
-            if (isFalecido) {
-                idadeMorte = Math.min(idadeCalculada, this.sortearInteiro(Math.max(30, idadeCalculada - 30), idadeCalculada - 2));
-                idadeFinal = idadeMorte;
-            }
-
-            const diags = opts.diags || this.gerarDiagnosticosAleatorios(sexo, idadeFinal, opts.forcarAfetado);
-
-            const item = {
-                codA: codA,
-                codB: codB || 0,
-                codC: codC || 0,
-                parentesco: parentesco,
-                sexo: sexo,
-                idade: isFalecido ? null : idadeFinal,
-                anoNasc: anoNasc,
-                estadoVital: isFalecido ? "Falecido" : "Vivo",
-                idadeMorte: idadeMorte,
-                diags: diags,
-                exameGenetico: opts.exameGenetico || { status: "nao_realizado", gene: "", variante: "" }
-            };
-
-            if (opts.isConjuge) {
-                item.isConjuge = true;
-                item.parceiro = opts.parceiro;
-            }
-
-            return item;
-        };
-
-        // --- 1. GERAÇÃO I: BISAVÓS (Linha 1) ---
-        parentes.push(criarParente("H1", 0, 0, "Bisavô Paterno", "M", anoNascBisavo, { forcarFalecido: true }));
-        parentes.push(criarParente("I1", 0, 0, "Bisavó Paterna", "F", anoNascBisavo + 2, { forcarFalecido: true, forcarAfetado: true }));
-
-        // --- 2. GERAÇÃO II: AVÓS E TIOS-AVÓS (Linha 3) ---
-        parentes.push(criarParente("D1", 0, 0, "Avô Paterno", "M", anoNascAvo, { forcarFalecido: true, forcarAfetado: true }));
-        parentes.push(criarParente("E1", 0, 0, "Avó Paterna", "F", anoNascAvo + 2, { forcarFalecido: Math.random() < 0.8 }));
-        parentes.push(criarParente("F1", 0, 0, "Avô Materno", "M", anoNascAvo - 1, { forcarFalecido: true }));
-        parentes.push(criarParente("G1", 0, 0, "Avó Materna", "F", anoNascAvo + 1, { forcarFalecido: true, forcarAfetado: true }));
-        
-        // Tia-Avó Materna e Primo da Mãe
-        parentes.push(criarParente("F2", 0, 0, "Tia-Avó Materna", "F", anoNascAvo + 4, { forcarFalecido: true }));
-        parentes.push(criarParente("F2", 1, 0, "Filho de Tio-Avô Mat. (Primo da Mãe)", "M", anoNascPai + 3));
-
-        // --- 3. GERAÇÃO III: PAIS, MADRASTA, PADRASTO, TIOS E CÔNJUGES (Linha 5) ---
-        parentes.push(criarParente("B1", 0, 0, "Pai", "M", anoNascPai, { forcarAfetado: true }));
-        parentes.push(criarParente("C1", 0, 0, "Mãe", "F", anoNascPai + 2, { forcarAfetado: true }));
-        
-        // Madrasta (Cônjuge de B1)
-        parentes.push(criarParente("Z1.B1", 0, 0, "Madrasta", "F", anoNascPai + 4, { isConjuge: true, parceiro: "B1" }));
-        
-        // Padrasto (Cônjuge de C1)
-        parentes.push(criarParente("Z1.C1", 0, 0, "Padrasto", "M", anoNascPai - 2, { isConjuge: true, parceiro: "C1" }));
-
-        // Tio Paterno 1 e Esposa
-        parentes.push(criarParente("B2", 0, 0, "Tio Paterno 1", "M", anoNascPai + 3, { forcarAfetado: true }));
-        parentes.push(criarParente("Z1.B2", 0, 0, "Cônjuge do Tio Paterno 1", "F", anoNascPai + 5, { isConjuge: true, parceiro: "B2" }));
-
-        // Tia Materna 1 e Esposo
-        parentes.push(criarParente("C2", 0, 0, "Tia Materna 1", "F", anoNascPai + 5, { forcarAfetado: true }));
-        parentes.push(criarParente("Z1.C2", 0, 0, "Cônjuge da Tia Materna 1", "M", anoNascPai + 3, { isConjuge: true, parceiro: "C2" }));
-
-        // --- 4. GERAÇÃO IV: PROBANDO, CÔNJUGE, IRMÃOS, MEIOS-IRMÃOS, PRIMOS (Linha 9) ---
-        parentes.push(criarParente("A1", 0, 0, "Probando (Paciente)", sexoProbando, anoNascProbando, { forcarAfetado: true }));
-        parentes.push(criarParente("Z1.A1", 0, 0, "Cônjuge do Probando", sexoConjugeProbando, anoNascProbando - 2, { isConjuge: true, parceiro: "A1" }));
-
-        // Irmão biológico e Esposa
-        parentes.push(criarParente("A2", 0, 0, "Irmão", "M", anoNascProbando + 3));
-        parentes.push(criarParente("Z1.A2", 0, 0, "Esposa do Irmão", "F", anoNascProbando + 4, { isConjuge: true, parceiro: "A2" }));
-
-        // Irmã biológica
-        parentes.push(criarParente("A3", 0, 0, "Irmã", "F", anoNascProbando + 5));
-
-        // 3 a 5 Meios-Irmãos Paternos (Madrasta + Pai)
-        const qtdMeiosPat = this.sortearInteiro(3, 5);
-        for (let i = 1; i <= qtdMeiosPat; i++) {
-            const sexMP = (i % 2 === 1) ? "M" : "F";
-            parentes.push(criarParente("B1", i, 0, `Meio-Irmão Paterno ${i}`, sexMP, anoNascProbando + 7 + i));
-        }
-
-        // 2 a 4 Meios-Irmãos Maternos (Padrasto + Mãe)
-        const qtdMeiosMat = this.sortearInteiro(2, 4);
-        for (let i = 1; i <= qtdMeiosMat; i++) {
-            const sexMM = (i % 2 === 1) ? "F" : "M";
-            parentes.push(criarParente("C1", i, 0, `Meio-Irmão Materno ${i}`, sexMM, anoNascProbando + 8 + i));
-        }
-
-        // Primos Paternos (Filhos de B2)
-        parentes.push(criarParente("B2", 1, 0, "Primo Paterno 1", "M", anoNascProbando + 4));
-        parentes.push(criarParente("B2", 2, 0, "Prima Paterna 2", "F", anoNascProbando + 6));
-
-        // Primos Maternos (Filhos de C2)
-        parentes.push(criarParente("C2", 1, 0, "Primo Materno 1", "M", anoNascProbando + 5));
-
-        // --- 5. GERAÇÃO V: FILHOS E SOBRINHOS (Linha 11) ---
-        const anoNascFilho1 = anoNascProbando + this.sortearInteiro(22, 26);
-        parentes.push(criarParente("A1", 1, 0, "Filho", "M", anoNascFilho1));
-        parentes.push(criarParente("Z1.A1", 1, 0, "Cônjuge do Filho", "F", anoNascFilho1, { isConjuge: true, parceiro: "A1.1" }));
-
-        parentes.push(criarParente("A1", 2, 0, "Filha", "F", anoNascFilho1 + 4));
-
-        // Sobrinhos (Filhos do Irmão A2)
-        const anoNascSob1 = (anoNascProbando + 3) + this.sortearInteiro(24, 28);
-        parentes.push(criarParente("A2", 1, 0, "Sobrinho", "M", anoNascSob1));
-        parentes.push(criarParente("A2", 2, 0, "Sobrinha", "F", anoNascSob1 + 3));
-
-        // --- 6. GERAÇÃO VI: NETOS DO PROBANDO (Linha 13) ---
-        const anoNascNeto = anoNascFilho1 + this.sortearInteiro(20, 24);
-        parentes.push(criarParente("A1", 1, 1, "Neto", "M", anoNascNeto));
-
-        const totalAfetados = parentes.filter(p => p.diags && p.diags.some(d => !d.isStatus)).length;
-
-        return {
-            nome: "Caso Aleatório • Stress Test Máximo",
-            descricao: `Árvore de Estresse Máximo gerada dinamicamente: ${parentes.length} indivíduos em 4 gerações ativas (Bisavós a Netos), múltiplos casamentos (Madrasta e Padrasto), ${totalAfetados} afetados com fatiamento clínico e status vitais variados.`,
-            parentes: parentes
-        };
-    }
-};
-
-window.GeradorCasosAleatorios = GeradorCasosAleatorios;
-window.CASOS_DIDATICOS = CASOS_DIDATICOS;
+// Garantia de exposição global em window para todos os módulos do ecossistema AGC
+if (typeof window !== 'undefined') {
+    window.LISTA_TUMORES_REDCAP_FEMININO = LISTA_TUMORES_REDCAP_FEMININO;
+    window.LISTA_TUMORES_REDCAP_MASCULINO = LISTA_TUMORES_REDCAP_MASCULINO;
+    window.LISTA_TUMORES_REDCAP_INDETERMINADO = LISTA_TUMORES_REDCAP_INDETERMINADO;
+    window.obterListaTumoresPorSexo = obterListaTumoresPorSexo;
+    window.resolverDiagnosticoRedcap = resolverDiagnosticoRedcap;
+    window.normalizarParentesRedcap = normalizarParentesRedcap;
+    window.LISTA_TUMORES_CLINICOS = LISTA_TUMORES_CLINICOS;
+    window.normalizarNomeTumor = normalizarNomeTumor;
+    window.PALETA_CORES_TUMORES = PALETA_CORES_TUMORES;
+    window.DICIONARIO_PARENTESCOS = DICIONARIO_PARENTESCOS;
+    window.PARES_GENERO_PARENTESCO = PARES_GENERO_PARENTESCO;
+    window.deduzirParentescoPorCodigo = deduzirParentescoPorCodigo;
+    window.validarCodigoCodA = validarCodigoCodA;
+    window.flexionarGeneroParentesco = flexionarGeneroParentesco;
+}

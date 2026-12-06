@@ -181,7 +181,14 @@
                 input.classList.remove('is-valid');
                 if (feedbackEl) {
                     feedbackEl.style.display = 'block';
-                    feedbackEl.textContent = '⚠️ ' + res.motivo;
+                    feedbackEl.textContent = '';
+                    if (window.AgcIcons && typeof window.AgcIcons.svg === 'function') {
+                        const sp = document.createElement('span');
+                        sp.style.marginRight = '4px';
+                        sp.innerHTML = window.AgcIcons.svg('alert-triangle', 13, 'agc-icon-warning');
+                        feedbackEl.appendChild(sp);
+                    }
+                    feedbackEl.appendChild(document.createTextNode(res.motivo));
                 }
                 return false;
             }

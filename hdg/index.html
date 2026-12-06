@@ -3,14 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AGC Analytics — Construtor de Heredogramas (FMRP-USP)</title>
+    <title>AGC Analytics — Construtor de Heredogramas com IA (FMRP-USP)</title>
     
-    <!-- Design System do Dashboard -->
-    <link rel="stylesheet" href="assets/css/style.css?v=1795388618">
+    <!-- Design System Compartilhado (shared/) + Estilos Específicos do Gerador com IA -->
+    <link rel="stylesheet" href="assets/shared/css/agc-tokens.css?v=1796519183">
+    <link rel="stylesheet" href="assets/shared/css/pedigree-ui.css?v=1796519183">
+    <link rel="stylesheet" href="assets/css/style.css?v=1796519183">
 
-    <!-- Bibliotecas de Exportação em Alta Resolução (300 DPI PNG e PDF A4 Paisagem) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Bibliotecas de Exportação em Alta Resolução (Offline-First via shared/) -->
+    <script src="assets/shared/vendor/html2canvas.min.js"></script>
+    <script src="assets/shared/vendor/jspdf.umd.min.js"></script>
 
     <style>
         /* --- ESTILOS DO COMBOBOX DE PARENTESCO (GARANTIA CONTRA CACHE) --- */
@@ -332,12 +334,10 @@
         <header class="app-header">
             <div class="brand-section">
                 <h1>
-                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
-                        <path d="M2 12h20"></path>
-                    </svg>
-                    <span>AGC Analytics</span> — Construtor de Heredogramas
+                    <span class="agc-brand-badge">
+                        <svg class="agc-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"/><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"/><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"/><path d="m17 6-2.5-2.5"/><path d="m14 8-1-1"/><path d="m7 18 2.5 2.5"/><path d="m3.5 14.5.5.5"/><path d="m20 9 .5.5"/><path d="m6.5 12.5 1 1"/><path d="m16.5 10.5 1 1"/><path d="m10 16 1.5 1.5"/></svg>
+                    </span>
+                    <span>AGC Analytics</span> <span class="agc-module-sep">—</span> Construtor de Heredogramas com IA
                 </h1>
                 <p>Ambulatório de Aconselhamento Genético do Câncer • Faculdade de Medicina de Ribeirão Preto (FMRP-USP)</p>
             </div>
@@ -345,11 +345,11 @@
             <div class="header-actions">
                 <!-- Seletor de Casos Didáticos (Sala de Aula) -->
                 <div style="display:flex; align-items:center; gap:8px;">
-                    <label for="select-preset-didatico" style="font-size:12px; font-weight:700; color:var(--text-muted); display:flex; align-items:center; gap:5px;">
+                    <label for="select-preset-didatico" style="font-size:12px; font-weight:700; color:var(--text-muted); display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
                         Caso Clínico:
                     </label>
-                    <select id="select-preset-didatico" class="table-select" style="min-width:260px; font-weight:600; border-color:var(--border-color);">
+                    <select id="select-preset-didatico" class="table-select" style="width:230px; max-width:230px; font-weight:600; border-color:var(--border-color);">
                         <option value="hboc" selected>Caso 1 • Síndrome HBOC (Mama/Ovário)</option>
                         <option value="lynch">Caso 2 • Síndrome de Lynch (Amsterdam)</option>
                         <option value="lfs">Caso 3 • Síndrome de Li-Fraumeni (Chompret)</option>
@@ -360,12 +360,12 @@
                 </div>
 
                 <!-- Botão de Geração Dinâmica de Casos Aleatórios (Stress Test Máximo) -->
-                <button type="button" id="btn-gerar-caso-aleatorio" class="btn btn-secondary" style="display:inline-flex; align-items:center; gap:6px; font-weight:600; font-size:12px; padding:6px 14px; border:1px solid var(--border-color); color:var(--text-main); border-radius:6px; cursor:pointer;" title="Sorteia dinamicamente uma árvore de 4 gerações completas com múltiplos casamentos e tumores para estresse da grade">
+                <button type="button" id="btn-gerar-caso-aleatorio" class="btn btn-secondary" title="Sorteia dinamicamente uma árvore de 4 gerações completas com múltiplos casamentos e tumores para estresse da grade">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><circle cx="15.5" cy="15.5" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>
                     Gerar Caso Aleatório
                 </button>
 
-                <!-- Link direto para o Manual de Codificação -->
+                <!-- Link direto para o Manual de Codificação (Fonte Canônica shared/) -->
                 <a href="Codificacao_Parentesco.md" target="_blank" class="btn btn-secondary" title="Consultar Manual da Codificação codA, codB, codC">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
@@ -677,6 +677,14 @@
                                 Adicionar Parente
                             </button>
                             
+                            <button type="button" class="btn btn-secondary btn-sm" id="btn-send-to-formulario" title="Enviar familiares calibrados (JSON v1.3) em 1 clique diretamente para o Formulário Clínico" style="border-color: rgba(14, 165, 233, 0.45); color: var(--accent);">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                                </svg>
+                                Enviar ao Formulário
+                            </button>
+
                             <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json" title="Exportar Contrato JSON para IA ou Gabarito">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
@@ -717,12 +725,12 @@
                                     <th class="col-codb" style="width:1%; white-space:nowrap; text-align:center;" title="1ª Geração de Descendência (0 = próprio, 1..N = filho)">codB</th>
                                     <th class="col-codc" style="width:1%; white-space:nowrap; text-align:center;" title="2ª Geração de Descendência (0 = direto, 1..N = neto)">codC</th>
                                     <th class="col-sexo" style="width:1%; white-space:nowrap;" title="Sexo Biológico (determina Círculo ou Quadrado)">Sexo</th>
-                                    <th class="col-parentesco" style="width:240px; min-width:220px;" title="Parentesco Clínico com o Probando (Reativo ao Sexo)">Parentesco</th>
+                                    <th class="col-parentesco" style="width:185px; min-width:165px;" title="Parentesco Clínico com o Probando (Reativo ao Sexo)">Parentesco</th>
                                     <th class="col-idade" style="width:1%; white-space:nowrap; text-align:center;" title="Idade Atual">Idade</th>
-                                    <th class="col-ano" style="width:1%; white-space:nowrap; text-align:center;" title="Ano de Nascimento">Ano Nasc</th>
+                                    <th class="col-ano" style="width:1%; white-space:nowrap; text-align:center;" title="Ano de Nascimento">Nasc.</th>
                                     <th class="col-vital" style="width:1%; white-space:nowrap;" title="Estado Vital (Vivo ou Falecido)">Estado Vital</th>
-                                    <th class="col-falecimento" style="width:1%; text-align:center; line-height:1.15;" title="Idade ao Falecer (se falecido)">Idade Falecimento</th>
-                                    <th class="col-diags" style="width:100%; min-width:180px;" title="Exames Genéticos e Diagnósticos Oncológicos com Idade ao Diagnóstico">Exames e Diagnósticos</th>
+                                    <th class="col-falecimento" style="width:1%; white-space:nowrap; text-align:center;" title="Idade ao Falecer (se falecido)">Óbito</th>
+                                    <th class="col-diags" style="width:auto; min-width:220px;" title="Exames Genéticos e Diagnósticos Oncológicos com Idade ao Diagnóstico">Exames e Diagnósticos</th>
                                     <th class="col-acoes" style="width:1%; white-space:nowrap; text-align:center;"></th>
                                 </tr>
                             </thead>
@@ -1012,8 +1020,9 @@
                     <div class="form-group-gen" style="margin-top:14px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                             <label for="cfg-gemini-api-key" style="font-weight:600; font-size:12.5px;">Chave de API do Google Gemini (API Key):</label>
-                            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-size:11.5px; text-decoration:none; font-weight:600;">
-                                Obter chave no Google AI Studio ↗
+                            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style="color:var(--accent); font-size:11.5px; text-decoration:none; font-weight:600; display:inline-flex; align-items:center; gap:4px;">
+                                Obter chave no Google AI Studio
+                                <svg class="agc-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                             </a>
                         </div>
                         <div style="position:relative; display:flex; align-items:center;">
@@ -1065,11 +1074,15 @@
         </div>
     </div>
 
-    <!-- SCRIPTS DA APLICAÇÃO -->
-    <script src="assets/js/presets.js?v=1795388618"></script>
-    <script src="assets/js/heredograma.js?v=1795388618"></script>
-    <script src="assets/js/tabela.js?v=1795388618"></script>
-    <script src="assets/js/ia-prontuario.js?v=1795388618"></script>
+    <!-- SCRIPTS DA APLICAÇÃO (Contratos REDCap, Catálogo, Casos Didáticos e Motor SVG via shared/) -->
+    <script src="assets/shared/js/redcap_contracts.js?v=1796519183"></script>
+    <script src="assets/shared/js/catalogo_clinico.js?v=1796519183"></script>
+    <script src="assets/shared/js/casos_didaticos.js?v=1796519183"></script>
+    <script src="assets/shared/js/heredograma.js?v=1796519183"></script>
+    <script src="assets/shared/js/tabela_core.js?v=1796519183"></script>
+    <script src="assets/shared/js/agc_shell.js?v=1796519183"></script>
+    <script src="assets/shared/js/agc_select.js?v=1796519183"></script>
+    <script src="assets/js/ia-prontuario.js?v=1796519183"></script>
 
     <script>
         // Inicialização dos Módulos ao Carregar a Página
@@ -1109,9 +1122,11 @@
                 });
             }
 
-            // Inicializa Motor de Renderização e Tabela
+            // Inicializa Motor de Renderização, Tabela, App Switcher e Dropdowns Padronizados
             HeredogramaEngine.init('container-pedigree-svg');
             TabelaParentes.init();
+            if (window.AgcShell) window.AgcShell.init({ currentApp: 'gerador_ia' });
+            if (window.AgcSelect) window.AgcSelect.initAll();
         });
 
         function atualizarIconeTema(tema) {

@@ -82,7 +82,7 @@ const RedcapBridge = {
 
         const sel = document.getElementById('select-paciente-redcap');
         if (sel && (!this.pacientes || this.pacientes.length === 0)) {
-            sel.innerHTML = '<option disabled selected>⏳ Carregando pacientes do REDCap...</option>';
+            sel.innerHTML = '<option disabled selected>Carregando pacientes do REDCap...</option>';
         }
 
         try {
@@ -100,11 +100,11 @@ const RedcapBridge = {
                     this.exibirDetalhesPacienteModal(this.pacientes[this.pacienteAtualIndex]);
                 }
             } else {
-                if (sel) sel.innerHTML = '<option disabled selected style="color:#ef4444;">⚠️ Erro ao obter lista de pacientes.</option>';
+                if (sel) sel.innerHTML = '<option disabled selected style="color:#ef4444;">Erro ao obter lista de pacientes.</option>';
             }
         } catch (err) {
             console.warn('Aviso: RedcapBridge não conseguiu conectar ao backend PHP local:', err);
-            if (sel) sel.innerHTML = '<option disabled selected style="color:#ef4444;">⚠️ Falha de conexão com a API local.</option>';
+            if (sel) sel.innerHTML = '<option disabled selected style="color:#ef4444;">Falha de conexão com a API local.</option>';
         } finally {
             this.carregando = false;
         }
@@ -273,7 +273,7 @@ const RedcapBridge = {
         if (container) {
             container.innerHTML = `
                 <div style="text-align:center; padding:20px; color:var(--text-muted); font-size:12px;">
-                    <div class="spinner" style="margin-bottom:8px;">⏳</div>
+                    <div class="spinner" style="margin-bottom:8px;">${window.AgcIcons ? window.AgcIcons.svg('loader', 20, 'agc-icon-spin agc-icon-accent') : ''}</div>
                     Processando as 157 regras clínicas em lote contra o ground truth oficial do REDCap...
                 </div>
             `;
@@ -333,7 +333,7 @@ const RedcapBridge = {
                     <div style="background:rgba(34, 197, 94, 0.08); border:1px solid rgba(34, 197, 94, 0.3); border-radius:8px; padding:12px; display:flex; justify-content:space-between; align-items:center;">
                         <div>
                             <div style="font-size:13px; font-weight:700; color:#15803d; display:flex; align-items:center; gap:6px;">
-                                🏆 Conformidade Matemática Plena Atestada
+                                ${window.AgcIcons ? window.AgcIcons.svg('award', 16, 'agc-icon-success') : ''} Conformidade Matemática Plena Atestada
                             </div>
                             <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">
                                 Validação executada sobre <strong>${bmk.total_pacientes} pacientes reais</strong> &bull; Arquivo: <code>${data.arquivo}</code>
@@ -405,10 +405,10 @@ const RedcapBridge = {
         }
 
         const btn = document.querySelector('#modal-navegador-redcap .modal-footer button.btn-primary');
-        const txtOriginal = btn ? btn.textContent : '';
+        const txtOriginal = btn ? btn.innerHTML : '';
         if (btn) {
             btn.disabled = true;
-            btn.textContent = '⏳ Carregando dados...';
+            btn.innerHTML = (window.AgcIcons ? window.AgcIcons.svg('loader', 14, 'agc-icon-spin') + ' ' : '') + 'Carregando dados...';
         }
 
         try {
@@ -417,7 +417,7 @@ const RedcapBridge = {
         } finally {
             if (btn) {
                 btn.disabled = false;
-                btn.textContent = txtOriginal;
+                btn.innerHTML = txtOriginal;
             }
         }
     },
@@ -925,7 +925,7 @@ const RedcapBridge = {
 
         try {
             if (window.FormularioClinico.mostrarToast) {
-                FormularioClinico.mostrarToast('⏳ Gerando CSV oficial do REDCap...');
+                FormularioClinico.mostrarToast('Gerando CSV oficial do REDCap...', 'loader', 'agc-icon-spin');
             }
 
             // 1. MODO CLIENT-SIDE NATIVO (100% no navegador, sem necessidade de PHP/servidor)
@@ -1014,7 +1014,7 @@ const RedcapBridge = {
         const txtAntigo = btn ? btn.innerHTML : '';
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = '⏳ Enviando...';
+            btn.innerHTML = (window.AgcIcons ? window.AgcIcons.svg('loader', 14, 'agc-icon-spin') + ' ' : '') + 'Enviando...';
         }
 
         try {
@@ -1031,16 +1031,16 @@ const RedcapBridge = {
 
             if (resJson.success) {
                 if (window.FormularioClinico && FormularioClinico.mostrarToast) {
-                    FormularioClinico.mostrarToast(`✅ Paciente #${recId} salvo no REDCap Clone (Sandbox)!`);
+                    FormularioClinico.mostrarToast(`Paciente #${recId} salvo no REDCap Clone (Sandbox)!`, 'check-circle', 'agc-icon-success');
                 } else {
-                    alert(`✅ Paciente #${recId} salvo com sucesso no REDCap Sandbox (ID 4082)!`);
+                    alert(`Paciente #${recId} salvo com sucesso no REDCap Sandbox (ID 4082)!`);
                 }
             } else {
-                alert(`⚠️ Falha ao salvar no REDCap: ` + (resJson.error || 'Erro desconhecido'));
+                alert(`Falha ao salvar no REDCap: ` + (resJson.error || 'Erro desconhecido'));
             }
         } catch (err) {
             console.error('Erro ao enviar para REDCap Clone:', err);
-            alert('⚠️ Erro de conexão com a API do REDCap.');
+            alert('Erro de conexão com a API do REDCap.');
         } finally {
             if (btn) {
                 btn.disabled = false;

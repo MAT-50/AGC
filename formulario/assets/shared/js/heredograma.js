@@ -369,7 +369,7 @@ const HeredogramaEngine = {
         const diagsReais = lista.filter(d => {
             if (!d) return false;
             if (d.isStatus) return false;
-            const code = (d.code || '').toUpperCase();
+            const code = String(d.codigo || d.code || '').toUpperCase();
             if (code === 'SEM_HIST' || code === 'HIST_DESC') return false;
             const nome = (d.tumor || d.nome || d.label || '').trim();
             return (nome && nome !== 'Sem histórico' && nome !== 'Histórico desconhecido');
@@ -378,8 +378,10 @@ const HeredogramaEngine = {
         if (diagsReais.length > 0) {
             return diagsReais.map(d => {
                 let nome = (d.tumor || d.nome || d.label || '').replace(/^DX\s+/i, '').trim();
-                if (d.outroTexto) {
-                    nome += ` (${d.outroTexto})`;
+                const txtOutro = (d.outroTexto || d.outro || '').trim();
+                const isOutroGenerico = /^(?:outro|outros|outro c[aâ]ncer)$/i.test(nome);
+                if (txtOutro && isOutroGenerico && txtOutro.toLowerCase() !== nome.toLowerCase()) {
+                    nome += ` (${txtOutro})`;
                 }
                 const idadeStr = (d.idade !== null && d.idade !== undefined && String(d.idade).trim() !== '') ? `${d.idade}a` : 'idade desc.';
                 return {
@@ -416,7 +418,7 @@ const HeredogramaEngine = {
         return lista.some(d => {
             if (!d) return false;
             if (d.isStatus) return false;
-            const code = (d.code || '').toUpperCase();
+            const code = String(d.codigo || d.code || '').toUpperCase();
             if (code === 'SEM_HIST' || code === 'HIST_DESC') return false;
             const nome = (d.tumor || d.nome || d.label || '').trim();
             if (!nome || nome === 'Sem histórico' || nome === 'Histórico desconhecido') return false;
@@ -3036,7 +3038,7 @@ const HeredogramaEngine = {
         const diagsReais = lista.filter(d => {
             if (!d) return false;
             if (d.isStatus) return false;
-            const code = (d.code || '').toUpperCase();
+            const code = String(d.codigo || d.code || '').toUpperCase();
             if (code === 'SEM_HIST' || code === 'HIST_DESC') return false;
             const nome = (d.tumor || d.nome || d.label || '').trim();
             return (nome && nome !== 'Sem histórico' && nome !== 'Histórico desconhecido');
@@ -3045,15 +3047,17 @@ const HeredogramaEngine = {
         if (diagsReais.length > 0) {
             return diagsReais.map(d => {
                 let nome = (d.tumor || d.nome || d.label || '').replace(/^DX\s+/i, '').trim();
-                if (d.outroTexto) {
-                    nome += ` (${d.outroTexto})`;
+                const txtOutro = (d.outroTexto || d.outro || '').trim();
+                const isOutroGenerico = /^(?:outro|outros|outro c[aâ]ncer)$/i.test(nome);
+                if (txtOutro && isOutroGenerico && txtOutro.toLowerCase() !== nome.toLowerCase()) {
+                    nome += ` (${txtOutro})`;
                 }
                 const idade = (d.idade !== null && d.idade !== undefined && d.idade !== '') ? `${d.idade}a` : 'idade desc.';
                 return `DX ${nome}, ${idade}`;
             });
         }
 
-        const temHistDesc = lista.some(d => (d && (d.code === 'HIST_DESC' || (d.tumor || d.nome) === 'Histórico desconhecido')));
+        const temHistDesc = lista.some(d => (d && (String(d.codigo || d.code || '').toUpperCase() === 'HIST_DESC' || (d.tumor || d.nome) === 'Histórico desconhecido')));
         if (temHistDesc) return ['Histórico desc.'];
         return ['Sem histórico'];
     },
@@ -3398,7 +3402,7 @@ const HeredogramaEngine = {
                 const diagsEstruturados = this.obterDiagnosticosEstruturados(p.dados, p.textos);
                 const temCancer = diagsEstruturados.length > 0;
                 const isHistDesc = (p.textos && p.textos.includes('Histórico desc.')) ||
-                    (p.dados && Boolean(this.obterListaDiags(p.dados).some(d => d && (d.code === 'HIST_DESC' || (d.tumor || d.nome) === 'Histórico desconhecido'))));
+                    (p.dados && Boolean(this.obterListaDiags(p.dados).some(d => d && (String(d.codigo || d.code || '').toUpperCase() === 'HIST_DESC' || (d.tumor || d.nome) === 'Histórico desconhecido'))));
 
                 if (temCancer) {
                     if (this.modoRotulos === 'A' || this.modoRotulos === 'B') {
@@ -3527,7 +3531,7 @@ const HeredogramaEngine = {
         const espessura = 2;
 
         const isHistDesc = (textos && textos.includes('Histórico desc.')) ||
-            (p.dados && Boolean(this.obterListaDiags(p.dados).some(d => d && (d.code === 'HIST_DESC' || (d.tumor || d.nome) === 'Histórico desconhecido'))));
+            (p.dados && Boolean(this.obterListaDiags(p.dados).some(d => d && (String(d.codigo || d.code || '').toUpperCase() === 'HIST_DESC' || (d.tumor || d.nome) === 'Histórico desconhecido'))));
 
         if (numDiags === 0) {
             let fill = 'white';

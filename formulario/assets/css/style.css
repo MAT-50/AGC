@@ -1,256 +1,17 @@
-/* 
- * Design System & Stylesheet - Gerador de Heredogramas Didático
- * FMRP-USP - Ambulatório de Aconselhamento Genético do Câncer (AGC)
- * Visual Glassmorphism, Temas Dinâmicos e Mobile-First
+/*
+ * Estilos Específicos — Formulário Clínico AGC (FMRP-USP)
+ * Depende de: ../shared/css/agc-tokens.css e ../shared/css/pedigree-ui.css
  */
 
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
-
-/* --- VARIÁVEIS CSS (DESIGN TOKENS) --- */
-:root {
-    /* Fontes */
-    --font-primary: 'Outfit', sans-serif;
-    --font-secondary: 'Inter', sans-serif;
-
-    /* Tema Claro (Padrão) */
-    --bg-app: #f1f5f9;
-    --bg-card: rgba(255, 255, 255, 0.85);
-    --bg-card-solid: #ffffff;
-    --bg-card-hover: rgba(255, 255, 255, 0.95);
-    --border-color: rgba(226, 232, 240, 0.85);
-    --text-main: #0f172a;
-    --text-muted: #64748b;
-    --text-on-accent: #ffffff;
-    --bg-dropdown: #ffffff;
-    --input-bg: #ffffff;
-    --input-border: #cbd5e1;
-
-    /* Cores Clínicas e Destaques */
-    --clinical-blue: 201, 89%, 49%;     /* #0ea5e9 */
-    --clinical-emerald: 162, 72%, 48%;  /* #10b981 */
-    --clinical-amber: 38, 92%, 50%;     /* #f59e0b */
-    --clinical-rose: 343, 89%, 60%;     /* #f43f5e */
-    --clinical-purple: 271, 91%, 65%;   /* #a855f7 */
-
-    /* Auxiliares */
-    --accent: hsl(var(--clinical-blue));
-    --accent-hover: hsl(201, 95%, 40%);
-    --card-shadow: 0 8px 32px 0 rgba(148, 163, 184, 0.12);
-    --card-blur: blur(12px);
-    --transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    --border-radius-lg: 16px;
-    --border-radius-md: 10px;
-    --border-radius-sm: 6px;
-}
-
-/* --- TEMA ESCURO --- */
+/* Override sutil da paleta escura do Formulário (preserva contraste dos cards clínicos) */
 [data-theme="dark"] {
     --bg-app: #0b0f19;
     --bg-card: rgba(17, 24, 39, 0.8);
     --bg-card-solid: #111827;
     --bg-card-hover: rgba(23, 37, 59, 0.9);
     --border-color: rgba(255, 255, 255, 0.08);
-    --text-main: #f8fafc;
-    --text-muted: #94a3b8;
-    --card-shadow: 0 10px 40px 0 rgba(0, 0, 0, 0.45);
     --bg-dropdown: #111827;
     --input-bg: #1e293b;
-    --input-border: #334155;
-    --accent: hsl(200, 95%, 55%);
-    --accent-hover: hsl(200, 100%, 65%);
-}
-
-/* --- RESET & BASE --- */
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    -webkit-font-smoothing: antialiased;
-}
-
-body {
-    font-family: var(--font-secondary);
-    background-color: var(--bg-app);
-    color: var(--text-main);
-    min-height: 100vh;
-    transition: var(--transition-smooth);
-    overflow-x: hidden;
-    padding: 16px 24px;
-}
-
-h1, h2, h3, h4, .badge-count {
-    font-family: var(--font-primary);
-    font-weight: 600;
-}
-
-/* --- CONTAINER PRINCIPAL --- */
-.app-container {
-    max-width: 1800px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-/* --- HEADER --- */
-.app-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 16px 24px;
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-lg);
-    box-shadow: var(--card-shadow);
-    backdrop-filter: var(--card-blur);
-    transition: var(--transition-smooth);
-    flex-wrap: wrap;
-    gap: 14px;
-}
-
-.brand-section h1 {
-    font-size: 22px;
-    letter-spacing: -0.5px;
-    color: var(--text-main);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.brand-section h1 span {
-    background: linear-gradient(135deg, hsl(var(--clinical-blue)), hsl(var(--clinical-purple)));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    font-weight: 700;
-}
-
-.brand-section p {
-    font-size: 12px;
-    color: var(--text-muted);
-    margin-top: 3px;
-}
-
-.header-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-/* --- BOTÕES DE AÇÃO --- */
-.btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 8px 14px;
-    font-family: var(--font-primary);
-    font-size: 13px;
-    font-weight: 600;
-    border-radius: var(--border-radius-md);
-    cursor: pointer;
-    border: 1px solid transparent;
-    transition: var(--transition-smooth);
-    white-space: nowrap;
-}
-
-.btn-primary {
-    background-color: var(--accent);
-    color: var(--text-on-accent);
-    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.25);
-}
-
-.btn-primary:hover {
-    background-color: var(--accent-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(14, 165, 233, 0.35);
-}
-
-.btn-secondary {
-    background: var(--bg-card-solid);
-    color: var(--text-main);
-    border-color: var(--border-color);
-    box-shadow: var(--card-shadow);
-}
-
-.btn-secondary:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-    transform: translateY(-1px);
-}
-
-.btn-success {
-    background: hsl(var(--clinical-emerald));
-    color: #ffffff;
-}
-
-.btn-success:hover {
-    filter: brightness(1.1);
-    transform: translateY(-1px);
-}
-
-.btn-danger {
-    background: hsl(var(--clinical-rose));
-    color: #ffffff;
-}
-
-.btn-danger:hover {
-    filter: brightness(1.1);
-}
-
-.btn-outline-danger {
-    background: transparent;
-    border: 1.5px solid #dc2626;
-    color: #dc2626;
-    font-weight: 600;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.2s ease;
-    cursor: pointer;
-}
-
-.btn-outline-danger:hover {
-    background: #dc2626;
-    color: #ffffff;
-    border-color: #dc2626;
-    box-shadow: 0 2px 8px rgba(220, 38, 38, 0.3);
-}
-
-.btn-outline-danger:active {
-    transform: scale(0.98);
-}
-
-.btn-sm {
-    padding: 5px 10px;
-    font-size: 12px;
-    border-radius: var(--border-radius-sm);
-}
-
-.theme-toggle-btn {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    color: var(--text-main);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: var(--transition-smooth);
-}
-
-.theme-toggle-btn:hover {
-    border-color: var(--accent);
-    transform: rotate(20deg);
-}
-
-.theme-toggle-btn svg {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
 }
 
 /* --- LAYOUT PRINCIPAL (FLUXO VERTICAL: TABELA EM CIMA, HEREDOGRAMA EM BAIXO) --- */
@@ -704,367 +465,8 @@ tr.has-duplicate-code td:nth-child(-n+3) input {
     justify-content: center;
 }
 
-/* --- CAMPO DE PARENTESCO COMBOBOX (SEARCHABLE DROPDOWN) --- */
-.parentesco-combobox-wrapper {
-    position: relative;
-    display: flex;
-    align-items: center;
-    width: 100%;
-    min-width: 180px;
-}
 
-.parentesco-combobox-input {
-    width: 100%;
-    padding-right: 28px !important;
-    text-overflow: ellipsis;
-    cursor: text;
-}
-
-.parentesco-combobox-arrow {
-    position: absolute;
-    right: 6px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: transparent;
-    border: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    padding: 3px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 4px;
-    transition: transform 0.2s ease, color 0.2s ease, background 0.2s ease;
-}
-
-.parentesco-combobox-arrow:hover {
-    color: var(--accent);
-    background: rgba(14, 165, 233, 0.1);
-}
-
-.parentesco-combobox-wrapper.is-open .parentesco-combobox-arrow {
-    transform: translateY(-50%) rotate(180deg);
-    color: var(--accent);
-}
-
-/* Floating Dropdown Menu (Fixed in Body, Never Clipped by Table Wrapper) */
-.parentesco-floating-menu {
-    position: fixed;
-    background: var(--bg-card-solid);
-    border: 1px solid var(--border-color);
-    border-radius: var(--border-radius-md);
-    box-shadow: 0 12px 28px -4px rgba(0, 0, 0, 0.25), 0 8px 12px -6px rgba(0, 0, 0, 0.2);
-    max-height: 240px;
-    overflow-y: auto;
-    z-index: 99999;
-    display: none;
-    font-family: var(--font-secondary);
-    font-size: 12px;
-    padding: 4px 0;
-    backdrop-filter: var(--card-blur);
-    animation: comboboxFadeIn 0.12s ease-out;
-}
-
-.parentesco-floating-menu.is-active {
-    display: block;
-}
-
-@keyframes comboboxFadeIn {
-    from { opacity: 0; transform: translateY(-4px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-.parentesco-floating-menu::-webkit-scrollbar {
-    width: 6px;
-}
-
-.parentesco-floating-menu::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-    border-radius: 3px;
-}
-
-.parentesco-menu-item {
-    padding: 6px 12px;
-    cursor: pointer;
-    color: var(--text-main);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    transition: background 0.12s ease, color 0.12s ease;
-}
-
-.parentesco-menu-item:hover,
-.parentesco-menu-item.is-highlighted {
-    background: rgba(14, 165, 233, 0.12);
-    color: var(--accent);
-}
-
-.parentesco-menu-item.is-selected {
-    font-weight: 700;
-    background: rgba(14, 165, 233, 0.18);
-    color: var(--accent);
-}
-
-.parentesco-menu-item mark.combobox-highlight {
-    background: rgba(14, 165, 233, 0.25);
-    color: var(--accent);
-    font-weight: 700;
-    border-radius: 2px;
-    padding: 0 1px;
-}
-
-.parentesco-badges-container {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 5px;
-    margin-left: auto;
-    width: 53px;
-    min-width: 53px;
-    flex-shrink: 0;
-}
-
-.parentesco-degree-badge {
-    font-size: 10px;
-    font-weight: 700;
-    width: 27px;
-    min-width: 27px;
-    max-width: 27px;
-    height: 18px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    box-sizing: border-box;
-    border-radius: 4px;
-    line-height: 1;
-    letter-spacing: 0;
-}
-
-/* 1° Grau: Vermelho Escarlate Intenso */
-.parentesco-degree-badge.grau-1 {
-    background: rgba(220, 38, 38, 0.14);
-    color: #dc2626;
-    border: 1px solid rgba(220, 38, 38, 0.4);
-}
-
-/* 2° Grau: Laranja Âmbar Vibrante */
-.parentesco-degree-badge.grau-2 {
-    background: rgba(234, 88, 12, 0.14);
-    color: #ea580c;
-    border: 1px solid rgba(234, 88, 12, 0.4);
-}
-
-/* 3° Grau: Verde Esmeralda */
-.parentesco-degree-badge.grau-3 {
-    background: rgba(22, 163, 74, 0.14);
-    color: #16a34a;
-    border: 1px solid rgba(22, 163, 74, 0.4);
-}
-
-/* 4° Grau: Bronze / Castanho */
-.parentesco-degree-badge.grau-4 {
-    background: rgba(146, 64, 14, 0.14);
-    color: #92400e;
-    border: 1px solid rgba(146, 64, 14, 0.4);
-}
-
-/* Cônjuges (N): Roxo / Violeta */
-.parentesco-degree-badge.grau-n {
-    background: rgba(124, 58, 237, 0.14);
-    color: #7c3aed;
-    border: 1px solid rgba(124, 58, 237, 0.4);
-}
-
-/* Probando (P): Verde Petróleo / Teal */
-.parentesco-degree-badge.grau-p {
-    background: rgba(13, 148, 136, 0.14);
-    color: #0d9488;
-    border: 1px solid rgba(13, 148, 136, 0.4);
-}
-
-.parentesco-gender-badge {
-    font-size: 10px;
-    font-weight: 700;
-    width: 21px;
-    min-width: 21px;
-    max-width: 21px;
-    height: 18px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    box-sizing: border-box;
-    border-radius: 4px;
-    line-height: 1;
-    letter-spacing: 0;
-}
-
-/* Feminino (F): Magenta / Fúcsia Vibrante */
-.parentesco-gender-badge.f {
-    background: rgba(192, 38, 211, 0.14);
-    color: #c026d3;
-    border: 1px solid rgba(192, 38, 211, 0.4);
-}
-
-/* Masculino (M): Azul Royal / Cobalto */
-.parentesco-gender-badge.m {
-    background: rgba(37, 99, 235, 0.14);
-    color: #2563eb;
-    border: 1px solid rgba(37, 99, 235, 0.4);
-}
-
-/* Indeterminado (I): Cinza Neutro / Slate */
-.parentesco-gender-badge.i {
-    background: rgba(100, 116, 139, 0.14);
-    color: #64748b;
-    border: 1px solid rgba(100, 116, 139, 0.4);
-}
-
-.parentesco-menu-empty {
-    padding: 10px 14px;
-    color: var(--text-muted);
-    font-style: italic;
-    text-align: center;
-}
-
-.badge-code {
-    display: inline-block;
-    padding: 3px 6px;
-    font-weight: 700;
-    font-family: monospace;
-    font-size: 11px;
-    border-radius: 4px;
-    background: rgba(14, 165, 233, 0.15);
-    color: var(--accent);
-    text-align: center;
-    min-width: 32px;
-}
-
-/* Tag / Botão de Diagnósticos na Linha */
-.btn-diags-trigger {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 10px;
-    border-radius: var(--border-radius-sm);
-    border: 1px dashed var(--border-color);
-    background: transparent;
-    color: var(--text-main);
-    font-size: 11px;
-    cursor: pointer;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    overflow: hidden;
-    padding: 4px 6px;
-    box-sizing: border-box;
-    transition: var(--transition-smooth);
-}
-
-.btn-diags-trigger:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: rgba(14, 165, 233, 0.08);
-}
-
-.btn-diags-trigger.has-diags {
-    border-style: solid;
-    background: rgba(239, 68, 68, 0.12);
-    border-color: rgba(239, 68, 68, 0.4);
-    color: #ef4444;
-    font-weight: 600;
-}
-
-/* Histórico Desconhecido: Azul */
-.btn-diags-trigger.is-diag-unknown {
-    border-style: solid;
-    background: rgba(37, 99, 235, 0.12);
-    border-color: rgba(37, 99, 235, 0.4);
-    color: #2563eb;
-    font-weight: 600;
-}
-.btn-diags-trigger.is-diag-unknown:hover {
-    background: rgba(37, 99, 235, 0.2);
-    border-color: #2563eb;
-    color: #1d4ed8;
-}
-.btn-diags-trigger.is-diag-unknown .diag-bullet {
-    background-color: #2563eb;
-}
-
-/* Sem Histórico: Verde */
-.btn-diags-trigger.is-diag-none {
-    border-style: solid;
-    background: rgba(22, 163, 74, 0.12);
-    border-color: rgba(22, 163, 74, 0.4);
-    color: #16a34a;
-    font-weight: 600;
-}
-.btn-diags-trigger.is-diag-none:hover {
-    background: rgba(22, 163, 74, 0.2);
-    border-color: #16a34a;
-    color: #15803d;
-}
-.btn-diags-trigger.is-diag-none .diag-bullet {
-    background-color: #16a34a;
-}
-
-.btn-diags-trigger .diag-bullet {
-    width: 8px;
-    height: 8px;
-    min-width: 8px;
-    max-width: 8px;
-    border-radius: 50%;
-    background: #ef4444;
-    flex-shrink: 0;
-    display: inline-block;
-}
-
-.btn-diags-trigger .diag-text {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: none;
-    min-width: 0;
-    flex: 1 1 auto;
-    text-align: left;
-}
-
-/* Botões de duplicar e excluir linha */
-.btn-duplicate-row,
-.btn-delete-row {
-    background: transparent;
-    border: none;
-    color: var(--text-muted);
-    cursor: pointer;
-    padding: 4px 5px;
-    border-radius: 4px;
-    transition: var(--transition-smooth);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.btn-duplicate-row:hover {
-    color: #0284c7;
-    background: rgba(2, 132, 199, 0.12);
-}
-
-.btn-duplicate-row.is-probando-duplicate {
-    opacity: 0.35;
-    cursor: not-allowed !important;
-    background: transparent !important;
-    color: var(--text-muted) !important;
-    border: none;
-}
-
-.btn-delete-row:hover {
-    color: #ef4444;
-    background: rgba(239, 68, 68, 0.12);
-}
-
+/* Combobox flutuante de Parentesco/Diagnósticos carregado via ../shared/css/pedigree-ui.css */
 
 /* --- MODAL DE DIAGNÓSTICOS DO PARENTE --- */
 .modal-overlay {
@@ -1272,28 +674,27 @@ tr.has-duplicate-code td:nth-child(-n+3) input {
 .form-tabs-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 5px;
     background: var(--bg-card);
     backdrop-filter: var(--card-blur);
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius-lg);
-    padding: 6px 10px;
+    padding: 6px 8px;
     box-shadow: var(--card-shadow);
-    overflow-x: auto;
-    scrollbar-width: thin;
 }
 
 .form-tab-btn {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 16px;
+    gap: 6px;
+    padding: 8px 12px;
     background: transparent;
     border: none;
     border-radius: var(--border-radius-md);
     color: var(--text-muted);
     font-family: var(--font-primary);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
     transition: var(--transition-smooth);
@@ -2473,6 +1874,88 @@ body.dark-theme .dx-box-header-sus {
     color: #ef4444;
 }
 
+/* =========================================================================
+   ABA VER HEREDOGRAMA — PAINEL SVG, GRADE, CONTROLES E MODO ESCURO (SCOPED)
+   ========================================================================= */
+#tab-heredograma .panel-heredograma-fullscreen {
+    background: var(--bg-card-solid);
+    border: 1px solid var(--border-color);
+    border-radius: var(--border-radius-lg, 12px);
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+}
+
+#tab-heredograma .heredograma-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-card-solid);
+}
+
+#tab-heredograma .panel-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#tab-heredograma .pedigree-viewport {
+    background: var(--bg-card-solid);
+    min-height: 580px;
+    height: calc(100vh - 260px);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#tab-heredograma .pedigree-svg-container {
+    width: 100%;
+    height: 100%;
+    overflow: auto;
+    cursor: grab;
+    user-select: none;
+}
+
+#tab-heredograma .pedigree-svg-container:active {
+    cursor: grabbing;
+}
+
+#tab-heredograma .pedigree-svg-container svg {
+    display: block;
+    margin: 0 auto;
+}
+
+#tab-heredograma .is-active-btn {
+    background: var(--accent) !important;
+    color: var(--text-on-accent, #ffffff) !important;
+    border-color: var(--accent) !important;
+}
+
+#tab-heredograma .guide-box {
+    margin-top: 0;
+    padding: 10px 18px;
+    background: rgba(14, 165, 233, 0.05);
+    border-top: 1px solid var(--border-color);
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+#tab-heredograma .guide-symbol {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 500;
+}
 
 
-
+/* Estados da grade (1..3), Dark Mode SVG e @media print carregados via ../shared/css/pedigree-ui.css */

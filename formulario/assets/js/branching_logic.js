@@ -673,7 +673,7 @@
                         // Mama até 2º grau
                         if (grau > 2) return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "5" || t.includes("mama");
                         });
@@ -682,7 +682,7 @@
                         // Próstata até 3º grau (homens)
                         if (sexo === "F") return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return (cod === "6" && sexo === "M") || t.includes("prostata");
                         });
@@ -691,7 +691,7 @@
                         // Ovário / Peritôneo / Trompas até 3º grau (mulheres)
                         if (sexo === "M") return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return (cod === "6" && sexo === "F") || cod === "13" || t.includes("ovario") || t.includes("perit") || t.includes("tuba") || t.includes("trompa");
                         });
@@ -700,7 +700,7 @@
                         // Osteossarcoma até 2º grau
                         if (grau > 2) return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "14" || t.includes("osteossarcoma");
                         });
@@ -709,7 +709,7 @@
                         // Sarcoma partes moles até 2º grau
                         if (grau > 2) return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "15" || (t.includes("sarcoma") && !t.includes("osteo"));
                         });
@@ -718,7 +718,7 @@
                         // SNC até 2º grau
                         if (grau > 2) return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "16" || t.includes("snc") || t.includes("cerebro") || t.includes("sistema nervoso") || t.includes("plexo") || t.includes("coroide") || t.includes("glioma") || t.includes("glioblastoma") || t.includes("astrocitoma");
                         });
@@ -727,7 +727,7 @@
                         // Adrenocortical até 2º grau
                         if (grau > 2) return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "17" || t.includes("adrenocortical") || t.includes("adrenal") || t.includes("suprarrenal");
                         });
@@ -735,7 +735,7 @@
                     case 'hist_familiar_leu_lin_d3':
                         // Leucemia ou Linfoma até 3º grau
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "9" || t.includes("leucemia") || t.includes("linfoma") || t.includes("llaph") || t.includes("leukemia") || t.includes("lymphoma");
                         });
@@ -744,7 +744,7 @@
                         // Câncer gástrico até 2º grau
                         if (grau > 2) return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "18" || t.includes("gastrico") || t.includes("estomago") || t.includes("gastrica");
                         });
@@ -753,7 +753,7 @@
                         // Câncer gástrico especificamente 3º grau
                         if (grau !== 3) return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "18" || t.includes("gastrico") || t.includes("estomago") || t.includes("gastrica");
                         });
@@ -761,7 +761,7 @@
                     case 'hist_familiar_dx_cs_d3':
                         // Síndrome de Cowden até 3º grau
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "11" || t.includes("cowden");
                         });
@@ -769,7 +769,7 @@
                     case 'hist_familiar_dx_brrs_d3':
                         // Síndrome de Bannayan-Riley-Ruvalcaba até 3º grau
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             return cod === "12" || t.includes("bannayan") || t.includes("brrs") || t.includes("ruvalcaba");
                         });
@@ -778,7 +778,7 @@
                         // Colorectal ou Endométrio até 2º grau
                         if (grau > 2) return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             const t = self.normStr(d.tumor);
                             if (cod === "7" || t.includes("colon") || t.includes("reto") || t.includes("colorretal")) return true;
                             if ((cod === "0" && sexo !== "M") || t.includes("endometrio") || t.includes("utero")) return true;
@@ -789,7 +789,7 @@
                         // Parente de 1º grau com câncer antes dos 45 anos
                         if (grau !== 1) return false;
                         return diags.some(d => {
-                            const cod = String(d.codigo || "").trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
                             if (["11", "12", "19", "20", "21", "HIST_DESC", "SEM_HIST"].includes(cod)) return false;
                             const idade = parseInt(d.idadeDx !== undefined ? d.idadeDx : d.idade, 10);
                             return !isNaN(idade) && idade > 0 && idade < 45;

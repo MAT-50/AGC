@@ -1,4 +1,10 @@
 /**
+ * AGC Analytics — Motor Compartilhado da Tabela de Parentes e Comboboxes
+ * Fonte Canônica Única (shared/js/tabela_core.js)
+ * Consumido por: Gerador com IA/, História Familiar/ e Formulário/ (+ tabela_adapter.js)
+ */
+
+/**
  * Gerenciador da Tabela de Parentes
  * FMRP-USP - Ambulatório de Aconselhamento Genético do Câncer (AGC)
  * 
@@ -112,12 +118,10 @@ const ParentescoCombobox = {
 
     abrir: function(wrapper, input, rowIndex, onSelect, filtroInicial = null) {
         this.init();
-
-        // Fecha outros menus flutuantes ativos (inclusive SearchableSelect)
+        // Fecha outros menus flutuantes ativos (inclusive SearchableSelect do Formulário)
         if (window.SearchableSelect && typeof window.SearchableSelect.fechar === "function") {
             window.SearchableSelect.fechar();
         }
-
         if (this.activeWrapper && this.activeWrapper !== wrapper) {
             this.activeWrapper.classList.remove("is-open");
         }
@@ -135,9 +139,10 @@ const ParentescoCombobox = {
         this.reposicionar();
     },
 
-    obterItemPorTexto: function(texto, rowIndex) {
+    obterItemPorTexto: function(texto, rowIndex = null) {
         if (!texto || !texto.trim()) return null;
         const norm = normalizarTextoParentesco(texto);
+        const normSemPrep = norm.replace(/\b(de|do|da|dos|das)\b/g, "").replace(/\s+/g, " ").trim();
         const parente = (rowIndex !== null && TabelaParentes.parentes[rowIndex]) ? TabelaParentes.parentes[rowIndex] : null;
         const codA = parente ? (parente.codA || "").toUpperCase().trim() : "";
         const isZRow = codA.startsWith("Z");
@@ -146,7 +151,11 @@ const ParentescoCombobox = {
         const isSpouseQuery = ["conj", "espos", "marid", "mulher", "madrast", "padrast"].some(t => norm.includes(t));
         if (isZRow || isSpouseQuery) {
             const opcoesConjuges = TabelaParentes.obterOpcoesConjuges(rowIndex);
-            const matchConjuge = opcoesConjuges.find(item => normalizarTextoParentesco(item.label) === norm);
+            const matchConjuge = opcoesConjuges.find(item => {
+                const nItem = normalizarTextoParentesco(item.label);
+                const nItemSemPrep = nItem.replace(/\b(de|do|da|dos|das)\b/g, "").replace(/\s+/g, " ").trim();
+                return nItem === norm || nItemSemPrep === normSemPrep;
+            });
             if (matchConjuge) return matchConjuge;
         }
 
@@ -156,7 +165,11 @@ const ParentescoCombobox = {
 
         // 3. Fallback para opções de cônjuges caso não tenha encontrado no dicionário consanguíneo
         const opcoesFallback = TabelaParentes.obterOpcoesConjuges(rowIndex);
-        return opcoesFallback.find(item => normalizarTextoParentesco(item.label) === norm) || null;
+        return opcoesFallback.find(item => {
+            const nItem = normalizarTextoParentesco(item.label);
+            const nItemSemPrep = nItem.replace(/\b(de|do|da|dos|das)\b/g, "").replace(/\s+/g, " ").trim();
+            return nItem === norm || nItemSemPrep === normSemPrep;
+        }) || null;
     },
 
     fechar: function() {
@@ -164,7 +177,6 @@ const ParentescoCombobox = {
             clearTimeout(this.activeInput._selectTimeoutId);
             this.activeInput._selectTimeoutId = null;
         }
-
         if (this.menuEl) {
             this.menuEl.classList.remove("is-active");
             this.menuEl.style.display = "none";
@@ -523,7 +535,6 @@ const ParentescoCombobox = {
         });
 
         input.addEventListener("input", (e) => {
-            e.stopPropagation();
             const digitado = e.target.value;
             if (!this.menuEl || !this.menuEl.classList.contains("is-active")) {
                 this.abrir(wrapper, input, rowIndex, onSelect, digitado);
@@ -608,138 +619,414 @@ const ParentescoCombobox = {
     }
 };
 
+/**
+ * Controlador de Combobox com Busca e Autocompletar para o Campo de Diagnóstico
+ * Permite digitar livremente, abre dropdown e filtra por correspondência (ex: "MA" -> Câncer de Mama, "PULM" -> Câncer de Pulmão),
+ * destaca o termo buscado e seleciona com clique ou teclado.
+ */
+const DiagnosticoCombobox = {
+    menuEl: null,
+    activeInput: null,
+    activeWrapper: null,
+    activeRowEl: null,
+    activeSexo: "F",
+    highlightedIndex: -1,
+    filteredItems: [],
+    onSelectCallback: null,
+
+    init: function() {
+        if (this.menuEl) return;
+
+        this.menuEl = document.createElement("div");
+        this.menuEl.id = "diagnostico-floating-menu";
+        this.menuEl.className = "diagnostico-floating-menu";
+
+        Object.assign(this.menuEl.style, {
+            position: "fixed",
+            zIndex: "999999",
+            display: "none",
+            maxHeight: "250px",
+            overflowY: "auto",
+            padding: "4px 0",
+            borderRadius: "8px",
+            boxShadow: "0 12px 28px -4px rgba(0, 0, 0, 0.28), 0 8px 12px -6px rgba(0, 0, 0, 0.22)",
+            background: "var(--bg-card-solid, #ffffff)",
+            border: "1px solid var(--border-color, #cbd5e1)",
+            color: "var(--text-main, #0f172a)"
+        });
+
+        document.body.appendChild(this.menuEl);
+
+        // Fecha ao clicar fora
+        document.addEventListener("mousedown", (e) => {
+            if (!this.menuEl || this.menuEl.style.display === "none") return;
+            if (this.menuEl.contains(e.target)) return;
+            if (this.activeWrapper && this.activeWrapper.contains(e.target)) return;
+            this.fechar();
+        });
+
+        window.addEventListener("scroll", () => this.reposicionar(), { passive: true });
+        window.addEventListener("resize", () => this.reposicionar(), { passive: true });
+        const modalBody = document.querySelector(".modal-body");
+        if (modalBody) {
+            modalBody.addEventListener("scroll", () => this.reposicionar(), { passive: true });
+        }
+    },
+
+    destacarTermo: function(label, query) {
+        if (!query || !query.trim()) return escapeHTML(label);
+        const normLabel = normalizarTextoParentesco(label);
+        const normQuery = normalizarTextoParentesco(query);
+        const idx = normLabel.indexOf(normQuery);
+        if (idx === -1) return escapeHTML(label);
+
+        let res = "";
+        let cursor = 0;
+        let searchFrom = 0;
+        while ((searchFrom = normLabel.indexOf(normQuery, cursor)) !== -1) {
+            res += escapeHTML(label.slice(cursor, searchFrom));
+            res += `<mark class="combobox-highlight" style="background:rgba(14, 165, 233, 0.25); color:var(--accent, #0ea5e9); font-weight:700; border-radius:2px; padding:0 2px;">${escapeHTML(label.slice(searchFrom, searchFrom + normQuery.length))}</mark>`;
+            cursor = searchFrom + normQuery.length;
+        }
+        res += escapeHTML(label.slice(cursor));
+        return res;
+    },
+
+    abrir: function(wrapper, input, rowEl, sexo, onSelect, filtroInicial = null) {
+        this.init();
+        if (this.activeWrapper && this.activeWrapper !== wrapper) {
+            this.activeWrapper.classList.remove("is-open");
+        }
+        this.activeWrapper = wrapper;
+        this.activeInput = input;
+        this.activeRowEl = rowEl;
+        this.activeSexo = sexo || "F";
+        this.onSelectCallback = onSelect;
+        this.highlightedIndex = -1;
+
+        if (wrapper) wrapper.classList.add("is-open");
+
+        this.filtrar(filtroInicial !== null ? filtroInicial : input.value);
+        this.menuEl.classList.add("is-active");
+        this.menuEl.style.display = "block";
+        this.reposicionar();
+    },
+
+    obterItemPorTexto: function(texto, sexo) {
+        if (!texto || !texto.trim()) return null;
+        const norm = normalizarTextoParentesco(texto);
+        const lista = obterListaTumoresPorSexo(sexo || this.activeSexo || "F");
+        return lista.find(item => {
+            const normLabel = normalizarTextoParentesco(item.label);
+            const normEn = item.en ? normalizarTextoParentesco(item.en) : "";
+            const normNorm = normalizarTextoParentesco(normalizarNomeTumor(item.label));
+            return normLabel === norm || normEn === norm || normNorm === norm;
+        }) || null;
+    },
+
+    fechar: function() {
+        if (this.menuEl) {
+            this.menuEl.classList.remove("is-active");
+            this.menuEl.style.display = "none";
+        }
+        if (this.activeWrapper) this.activeWrapper.classList.remove("is-open");
+
+        if (this.activeInput) {
+            const val = this.activeInput.value.trim();
+            if (val === "") {
+                this.activeInput.value = "Sem histórico";
+                const itemSemHist = this.obterItemPorTexto("Sem histórico", this.activeSexo);
+                if (this.onSelectCallback && itemSemHist) {
+                    this.onSelectCallback(itemSemHist);
+                }
+            } else {
+                const matchVal = this.obterItemPorTexto(val, this.activeSexo);
+                if (matchVal) {
+                    this.activeInput.value = matchVal.label;
+                    if (this.onSelectCallback) {
+                        this.onSelectCallback(matchVal);
+                    }
+                }
+            }
+        }
+
+        this.activeWrapper = null;
+        this.activeInput = null;
+        this.activeRowEl = null;
+        this.highlightedIndex = -1;
+    },
+
+    reposicionar: function() {
+        if (!this.menuEl || this.menuEl.style.display === "none" || !this.activeInput) return;
+
+        const rect = this.activeInput.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > window.innerHeight) {
+            this.fechar();
+            return;
+        }
+
+        const menuHeight = Math.min(this.menuEl.scrollHeight || 220, 250);
+        const espacoAbaixo = window.innerHeight - rect.bottom;
+        const abrirParaCima = espacoAbaixo < menuHeight && rect.top > menuHeight;
+
+        const top = abrirParaCima ? (rect.top - menuHeight - 4) : (rect.bottom + 4);
+        const left = Math.max(8, rect.left);
+        const width = Math.max(rect.width, 320);
+
+        this.menuEl.style.position = "fixed";
+        this.menuEl.style.top = `${top}px`;
+        this.menuEl.style.left = `${left}px`;
+        this.menuEl.style.width = `${width}px`;
+        this.menuEl.style.zIndex = "999999";
+    },
+
+    filtrar: function(query) {
+        if (!this.menuEl) return;
+        const normQuery = normalizarTextoParentesco(query);
+        const lista = obterListaTumoresPorSexo(this.activeSexo || "F");
+
+        if (!normQuery) {
+            this.filteredItems = [...lista];
+        } else {
+            this.filteredItems = lista.filter(item => {
+                const normLabel = normalizarTextoParentesco(item.label);
+                const normEn = item.en ? normalizarTextoParentesco(item.en) : "";
+                return normLabel.includes(normQuery) || normEn.includes(normQuery);
+            });
+        }
+
+        this.renderizarOpcoes(query);
+    },
+
+    renderizarOpcoes: function(queryHighlight = "") {
+        this.menuEl.innerHTML = "";
+
+        if (this.filteredItems.length === 0) {
+            const empty = document.createElement("div");
+            empty.className = "diagnostico-menu-empty";
+            empty.style.padding = "10px 14px";
+            empty.style.color = "var(--text-muted, #64748b)";
+            empty.style.fontStyle = "italic";
+            empty.style.textAlign = "center";
+            empty.textContent = "Nenhum diagnóstico correspondente";
+            this.menuEl.appendChild(empty);
+            return;
+        }
+
+        const valorSelecionado = this.activeInput ? this.activeInput.value.trim() : "";
+
+        this.filteredItems.forEach((item, idx) => {
+            const rowEl = document.createElement("div");
+            rowEl.className = "diagnostico-menu-item";
+            rowEl.style.display = "flex";
+            rowEl.style.justifyContent = "space-between";
+            rowEl.style.alignItems = "center";
+            rowEl.style.padding = "7px 12px";
+            rowEl.style.cursor = "pointer";
+            rowEl.style.transition = "background 0.12s ease";
+
+            if (idx === this.highlightedIndex) {
+                rowEl.classList.add("is-highlighted");
+                rowEl.style.background = "rgba(14, 165, 233, 0.14)";
+            }
+            if (item.label === valorSelecionado) {
+                rowEl.classList.add("is-selected");
+                rowEl.style.fontWeight = "700";
+                rowEl.style.background = "rgba(14, 165, 233, 0.2)";
+            }
+
+            const labelSpan = document.createElement("span");
+            labelSpan.innerHTML = this.destacarTermo(item.label, queryHighlight);
+            labelSpan.style.flex = "1 1 auto";
+            labelSpan.style.overflow = "hidden";
+            labelSpan.style.textOverflow = "ellipsis";
+            labelSpan.style.whiteSpace = "nowrap";
+
+            // Badge / Ponto visual indicativo do tipo
+            const badgeSpan = document.createElement("span");
+            badgeSpan.style.display = "inline-flex";
+            badgeSpan.style.alignItems = "center";
+            badgeSpan.style.gap = "4px";
+            badgeSpan.style.flexShrink = "0";
+            badgeSpan.style.marginLeft = "8px";
+
+            if (item.code === "SEM_HIST" || item.label === "Sem histórico") {
+                badgeSpan.innerHTML = `<span style="width:7px; height:7px; border-radius:50%; background:#10b981; display:inline-block;"></span><span style="font-size:10px; font-weight:700; color:#047857; background:rgba(16,185,129,0.12); padding:1px 5px; border-radius:3px; border:1px solid rgba(16,185,129,0.3);">Saudável</span>`;
+            } else if (item.code === "HIST_DESC" || item.label === "Histórico desconhecido") {
+                badgeSpan.innerHTML = `<span style="width:7px; height:7px; border-radius:50%; background:#9333ea; display:inline-block;"></span><span style="font-size:10px; font-weight:700; color:#7c3aed; background:rgba(147,51,234,0.12); padding:1px 5px; border-radius:3px; border:1px solid rgba(147,51,234,0.3);">Desc.</span>`;
+            } else if (item.label === "Outro" || item.isOutro) {
+                badgeSpan.innerHTML = `<span style="font-size:10px; font-weight:700; color:#475569; background:rgba(100,116,139,0.14); padding:1px 5px; border-radius:3px; border:1px solid rgba(100,116,139,0.3);">Livre</span>`;
+            } else {
+                const cor = PALETA_CORES_TUMORES[item.label] || "#3b82f6";
+                badgeSpan.innerHTML = `<span style="width:10px; height:10px; min-width:10px; border-radius:50%; background:${cor}; display:inline-block; border:1px solid rgba(0,0,0,0.15);" title="Cor no Heredograma"></span>`;
+            }
+
+            rowEl.appendChild(labelSpan);
+            rowEl.appendChild(badgeSpan);
+
+            rowEl.addEventListener("mouseenter", () => {
+                rowEl.style.background = "rgba(14, 165, 233, 0.14)";
+            });
+            rowEl.addEventListener("mouseleave", () => {
+                if (idx !== this.highlightedIndex && item.label !== valorSelecionado) {
+                    rowEl.style.background = "transparent";
+                }
+            });
+
+            rowEl.addEventListener("mousedown", (e) => {
+                e.preventDefault();
+                this.selecionarItem(item);
+            });
+
+            this.menuEl.appendChild(rowEl);
+        });
+
+        const highlightedEl = this.menuEl.querySelector(".is-highlighted, .is-selected");
+        if (highlightedEl) {
+            highlightedEl.scrollIntoView({ block: "nearest" });
+        }
+
+        this.reposicionar();
+    },
+
+    selecionarItem: function(item) {
+        if (!this.activeInput) return;
+        this.activeInput.value = item.label;
+        if (this.onSelectCallback) {
+            this.onSelectCallback(item);
+        }
+        this.fechar();
+    },
+
+    attach: function(wrapper, input, btnArrow, rowEl, getSexoFn, onSelect) {
+        wrapper.style.position = "relative";
+        wrapper.style.display = "flex";
+        wrapper.style.alignItems = "center";
+        wrapper.style.flex = "1";
+        wrapper.style.minWidth = "170px";
+
+        input.style.width = "100%";
+        input.style.paddingRight = "28px";
+        input.style.boxSizing = "border-box";
+
+        btnArrow.style.position = "absolute";
+        btnArrow.style.right = "6px";
+        btnArrow.style.top = "50%";
+        btnArrow.style.transform = "translateY(-50%)";
+        btnArrow.style.background = "transparent";
+        btnArrow.style.border = "none";
+        btnArrow.style.cursor = "pointer";
+        btnArrow.style.zIndex = "2";
+        btnArrow.style.padding = "3px";
+
+        input.addEventListener("focus", () => {
+            const sexo = typeof getSexoFn === "function" ? getSexoFn() : "F";
+            this.abrir(wrapper, input, rowEl, sexo, onSelect, "");
+            setTimeout(() => input.select(), 10);
+        });
+
+        input.addEventListener("click", () => {
+            if (!this.menuEl || !this.menuEl.classList.contains("is-active")) {
+                const sexo = typeof getSexoFn === "function" ? getSexoFn() : "F";
+                this.abrir(wrapper, input, rowEl, sexo, onSelect, "");
+            }
+        });
+
+        input.addEventListener("input", (e) => {
+            const digitado = e.target.value;
+            const sexo = typeof getSexoFn === "function" ? getSexoFn() : "F";
+            if (!this.menuEl || !this.menuEl.classList.contains("is-active")) {
+                this.abrir(wrapper, input, rowEl, sexo, onSelect, digitado);
+            } else {
+                this.filtrar(digitado);
+            }
+
+            const matchExato = this.obterItemPorTexto(digitado, sexo);
+            if (matchExato && matchExato.label.toLowerCase() === digitado.trim().toLowerCase()) {
+                if (onSelect) onSelect(matchExato);
+            }
+        });
+
+        input.addEventListener("keydown", (e) => {
+            const isOpen = this.menuEl && this.menuEl.classList.contains("is-active");
+
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                if (!isOpen) {
+                    const sexo = typeof getSexoFn === "function" ? getSexoFn() : "F";
+                    this.abrir(wrapper, input, rowEl, sexo, onSelect, "");
+                } else if (this.filteredItems.length > 0) {
+                    this.highlightedIndex = (this.highlightedIndex + 1) % this.filteredItems.length;
+                    this.renderizarOpcoes(input.value);
+                }
+            } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                if (isOpen && this.filteredItems.length > 0) {
+                    this.highlightedIndex = (this.highlightedIndex - 1 + this.filteredItems.length) % this.filteredItems.length;
+                    this.renderizarOpcoes(input.value);
+                }
+            } else if (e.key === "Enter") {
+                if (isOpen) {
+                    e.preventDefault();
+                    if (this.highlightedIndex >= 0 && this.highlightedIndex < this.filteredItems.length) {
+                        this.selecionarItem(this.filteredItems[this.highlightedIndex]);
+                    } else if (this.filteredItems.length > 0) {
+                        this.selecionarItem(this.filteredItems[0]);
+                    } else {
+                        this.fechar();
+                    }
+                }
+            } else if (e.key === "Escape") {
+                if (isOpen) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.fechar();
+                }
+            } else if (e.key === "Tab") {
+                if (isOpen) {
+                    if (this.highlightedIndex >= 0 && this.highlightedIndex < this.filteredItems.length) {
+                        this.selecionarItem(this.filteredItems[this.highlightedIndex]);
+                    }
+                    this.fechar();
+                }
+            }
+        });
+
+        btnArrow.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (this.activeInput === input && this.menuEl && this.menuEl.classList.contains("is-active")) {
+                this.fechar();
+            } else {
+                input.focus();
+                const sexo = typeof getSexoFn === "function" ? getSexoFn() : "F";
+                this.abrir(wrapper, input, rowEl, sexo, onSelect, "");
+            }
+        });
+    }
+};
+
 const TabelaParentes = {
+    config: {
+        modo: "gerador_ia",
+        travarProbando: false,
+        habilitarExameGenetico: true
+    },
     parentes: [],
     parenteEditandoIndex: null,
 
+    _isProbando: function(p) {
+        if (!p) return false;
+        const a = (p.codA || "").toUpperCase().trim();
+        const b = parseInt(p.codB, 10) || 0;
+        const strC = (p.codC !== null && p.codC !== undefined) ? String(p.codC).trim() : "0";
+        return a === "A1" && b === 0 && (strC === "" || strC === "0");
+    },
+
     init: function() {
-        try {
-            ParentescoCombobox.init();
-        } catch (e) {
-            console.warn("ParentescoCombobox.init error:", e);
-        }
-
-        // Registra eventos globais imediatamente
+        ParentescoCombobox.init();
+        DiagnosticoCombobox.init();
+        this.carregarPreset("hboc");
         this.registrarEventosGlobais();
-
-        // Se a lista de parentes estiver vazia, inicializa com o Probando A1 padrão
-        if (!Array.isArray(this.parentes) || this.parentes.length === 0) {
-            this.inicializarProbandoPadrao();
-        }
-
-        this.renderizarTabela();
-        this.sincronizarHeredograma();
-    },
-
-    /**
-     * Puxa e consolida todos os dados do Probando preenchidos nas outras abas do formulário:
-     * - Sexo, Idade, Ano de Nascimento da Aba 1 (Identificação)
-     * - Diagnósticos/Neoplasias primárias da Aba 3 (História Pessoal)
-     */
-    obterDadosProbandoDoFormulario: function() {
-        // 1. Sexo (Aba 1)
-        const sexEl = document.querySelector('input[name="sex"]:checked');
-        let sexo = "F";
-        if (sexEl) {
-            sexo = (sexEl.value === "2") ? "M" : "F";
-        }
-
-        // 2. Idade (Aba 1)
-        const idadeInput = document.getElementById("field-idade");
-        let idade = null;
-        if (idadeInput && idadeInput.value !== "") {
-            const parsed = parseInt(idadeInput.value, 10);
-            if (!isNaN(parsed)) idade = parsed;
-        }
-
-        // 3. Data e Ano de Nascimento (Aba 1)
-        const dobInput = document.getElementById("field-dob");
-        let anoNasc = null;
-        if (dobInput && dobInput.value) {
-            const valDob = dobInput.value.trim();
-            const mBr = valDob.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-            if (mBr) {
-                anoNasc = parseInt(mBr[3], 10);
-            } else {
-                const parts = valDob.split("-");
-                if (parts.length === 3 && parts[0].length === 4) {
-                    anoNasc = parseInt(parts[0], 10);
-                }
-            }
-        }
-        if (anoNasc === null && idade !== null) {
-            anoNasc = this.calcularAnoNascPorIdade(idade);
-        }
-
-        // 4. Diagnósticos Oncológicos do Probando (Aba 3: História Pessoal)
-        const diags = [];
-        const nPrimEl = document.getElementById("field-n-primarios");
-        const qtdPrimarios = nPrimEl && nPrimEl.value ? (parseInt(nPrimEl.value, 10) || 1) : 1;
-
-        for (let i = 1; i <= qtdPrimarios; i++) {
-            const primEl = document.getElementById(`field-primario-${i}`);
-            const idadeDxEl = document.getElementById(`field-idade-dx-${i}`);
-            const detalhesEl = document.getElementById(`field-detalhes-dx-${i}`);
-            if (primEl && primEl.value) {
-                let rotuloTumor = primEl.value;
-                if (window.REDCAP_DICTIONARY && Array.isArray(window.REDCAP_DICTIONARY.tumores)) {
-                    const match = window.REDCAP_DICTIONARY.tumores.find(t => String(t.value) === String(primEl.value));
-                    if (match) rotuloTumor = match.label;
-                } else if (primEl.options && primEl.selectedIndex >= 0) {
-                    const txt = primEl.options[primEl.selectedIndex].text;
-                    if (txt) rotuloTumor = txt.replace(/^\d+,\s*/, '').trim();
-                }
-
-                const idadeDx = (idadeDxEl && idadeDxEl.value !== "") ? parseInt(idadeDxEl.value, 10) : null;
-                const diagObj = {
-                    tumor: rotuloTumor,
-                    idade: !isNaN(idadeDx) ? idadeDx : null
-                };
-                if (detalhesEl && detalhesEl.value.trim() && (rotuloTumor === "Outros" || rotuloTumor === "Outro" || String(rotuloTumor).toLowerCase().startsWith("outro"))) {
-                    diagObj.outro = detalhesEl.value.trim();
-                }
-                diags.push(diagObj);
-            }
-        }
-
-        return {
-            codA: "A1",
-            codB: 0,
-            codC: 0,
-            parentesco: "Probando (Paciente)",
-            sexo: sexo,
-            idade: idade,
-            anoNasc: anoNasc,
-            estadoVital: "Vivo",
-            idadeMorte: null,
-            diags: diags
-        };
-    },
-
-    inicializarProbandoPadrao: function() {
-        const dadosProbando = this.obterDadosProbandoDoFormulario();
-        this.parentes = [dadosProbando];
-    },
-
-    /**
-     * Sincroniza a linha do Probando (A1) na tabela de parentes com os dados atuais das outras abas
-     */
-    sincronizarDadosProbando: function() {
-        if (!Array.isArray(this.parentes)) {
-            this.parentes = [];
-        }
-
-        const dadosProbando = this.obterDadosProbandoDoFormulario();
-        const probandoIndex = this.parentes.findIndex(p => (p.codA || "").toUpperCase().trim() === "A1" && (parseInt(p.codB, 10) || 0) === 0 && (parseInt(p.codC, 10) || 0) === 0);
-
-        if (probandoIndex === -1) {
-            this.parentes.unshift(dadosProbando);
-        } else {
-            this.parentes[probandoIndex] = dadosProbando;
-        }
-
-        this.renderizarTabela();
-        this.sincronizarHeredograma();
     },
 
     registrarEventosGlobais: function() {
@@ -749,46 +1036,41 @@ const TabelaParentes = {
             const a = hoje.getFullYear();
             const m = String(hoje.getMonth() + 1).padStart(2, "0");
             const d = String(hoje.getDate()).padStart(2, "0");
-            inputDataAtendimento.value = `${d}/${m}/${a}`;
+            inputDataAtendimento.value = `${a}-${m}-${d}`;
             inputDataAtendimento.addEventListener("change", () => {
                 this.recalcularTodasIdadesPorData();
             });
-            inputDataAtendimento.addEventListener("input", () => {
-                if (inputDataAtendimento.value.length === 10) {
-                    this.recalcularTodasIdadesPorData();
+        }
+
+        const btnAdd = document.getElementById("btn-add-parente");
+        if (btnAdd) btnAdd.addEventListener("click", () => this.adicionarParente());
+
+        const selectPreset = document.getElementById("select-preset-didatico");
+        if (selectPreset) {
+            selectPreset.addEventListener("change", (e) => {
+                if (e.target.value) this.carregarPreset(e.target.value);
+            });
+        }
+
+        const btnRandom = document.getElementById("btn-gerar-caso-aleatorio");
+        if (btnRandom) {
+            btnRandom.addEventListener("click", () => this.carregarCasoAleatorio());
+        }
+
+        const btnClear = document.getElementById("btn-clear-table");
+        if (btnClear) {
+            btnClear.addEventListener("click", () => {
+                if (confirm("Deseja limpar toda a tabela de parentes?")) {
+                    this.carregarPreset("branco");
                 }
             });
         }
 
-        // Botão Adicionar Parente com listener direto garantido
-        const btnAdd = document.getElementById("btn-add-parente");
-        if (btnAdd) {
-            btnAdd.onclick = (e) => {
-                e.preventDefault();
-                this.adicionarParente();
-            };
-        }
-
-        // Botão Limpar Tabela: Reinicia apenas com o Probando A1
-        const btnClear = document.getElementById("btn-clear-table");
-        if (btnClear) {
-            btnClear.onclick = (e) => {
-                e.preventDefault();
-                if (confirm("Deseja limpar toda a tabela de parentes e reiniciar apenas com o probando?")) {
-                    this.inicializarProbandoPadrao();
-                    this.renderizarTabela();
-                    this.sincronizarHeredograma();
-                }
-            };
-        }
-
         const btnExportJson = document.getElementById("btn-export-json");
-        if (btnExportJson) {
-            btnExportJson.onclick = (e) => {
-                e.preventDefault();
-                this.exportarJSON();
-            };
-        }
+        if (btnExportJson) btnExportJson.addEventListener("click", () => this.exportarJSON());
+
+        const btnSendForm = document.getElementById("btn-send-to-formulario");
+        if (btnSendForm) btnSendForm.addEventListener("click", () => this.enviarParaFormulario());
 
         const fileInputImport = document.getElementById("input-import-json");
         if (fileInputImport) {
@@ -796,30 +1078,19 @@ const TabelaParentes = {
         }
 
         const btnAddTumor = document.getElementById("btn-modal-add-tumor");
-        if (btnAddTumor) {
-            btnAddTumor.onclick = (e) => {
-                e.preventDefault();
-                const container = document.getElementById("modal-tumores-list");
-                if (container) {
-                    const rows = container.querySelectorAll(".tumor-entry-row");
-                    if (rows.length === 1) {
-                        const sel = rows[0].querySelector("select");
-                        if (sel && this.isStatusDiagnostico(sel.value)) {
-                            rows[0].remove();
-                        }
-                    }
-                }
-                this.adicionarLinhaTumorModal();
-            };
-        }
+        if (btnAddTumor) btnAddTumor.addEventListener("click", () => this.adicionarLinhaTumorModal());
 
         const btnSaveDiags = document.getElementById("btn-modal-save-diags");
-        if (btnSaveDiags) {
-            btnSaveDiags.onclick = (e) => {
-                e.preventDefault();
-                this.salvarDiagnosticosModal();
-            };
-        }
+        if (btnSaveDiags) btnSaveDiags.addEventListener("click", () => this.salvarDiagnosticosModal());
+
+        const selGenStatus = document.getElementById("modal-gen-status");
+        if (selGenStatus) selGenStatus.addEventListener("change", () => this.atualizarReatividadeExameGenetico());
+
+        const inGenGene = document.getElementById("modal-gen-gene");
+        if (inGenGene) inGenGene.addEventListener("input", () => this.atualizarReatividadeExameGenetico());
+
+        const inGenVariante = document.getElementById("modal-gen-variante");
+        if (inGenVariante) inGenVariante.addEventListener("input", () => this.atualizarReatividadeExameGenetico());
     },
 
     /**
@@ -828,24 +1099,14 @@ const TabelaParentes = {
     obterDataReferencia: function() {
         const input = document.getElementById("input-data-atendimento");
         if (input && input.value) {
-            const val = input.value.trim();
-            // Formato brasileiro DD/MM/AAAA
-            const mBr = val.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
-            if (mBr) {
-                const d = parseInt(mBr[1], 10);
-                const m = parseInt(mBr[2], 10) - 1;
-                const a = parseInt(mBr[3], 10);
-                const dt = new Date(a, m, d);
-                if (!isNaN(dt.getTime())) return dt;
-            }
-            // Formato ISO AAAA-MM-DD
-            const mIso = val.match(/^(\d{4})[-/](\d{2})[-/](\d{2})$/);
-            if (mIso) {
-                const a = parseInt(mIso[1], 10);
-                const m = parseInt(mIso[2], 10) - 1;
-                const d = parseInt(mIso[3], 10);
-                const dt = new Date(a, m, d);
-                if (!isNaN(dt.getTime())) return dt;
+            const partes = input.value.split("-");
+            if (partes.length === 3) {
+                const a = parseInt(partes[0], 10);
+                const m = parseInt(partes[1], 10) - 1;
+                const d = parseInt(partes[2], 10);
+                if (!isNaN(a) && !isNaN(m) && !isNaN(d)) {
+                    return new Date(a, m, d);
+                }
             }
         }
         return new Date();
@@ -900,23 +1161,173 @@ const TabelaParentes = {
         this.sincronizarHeredograma();
     },
 
-    atualizarContadores: function() {
-        const countBadge = document.getElementById("count-total-parentes");
-        const total = Array.isArray(this.parentes) ? this.parentes.length : 0;
-        if (countBadge) {
-            countBadge.textContent = total === 1 ? "1 membro" : `${total} membros`;
+    carregarPreset: function(chavePreset) {
+        const preset = CASOS_DIDATICOS[chavePreset];
+        if (!preset) return;
+
+        this.parentes = JSON.parse(JSON.stringify(preset.parentes)).map(p => {
+            if (!p.exameGenetico) {
+                p.exameGenetico = { status: "nao_realizado", gene: "", variante: "" };
+            }
+            return p;
+        });
+
+        const badgeDesc = document.getElementById("case-description-text");
+        if (badgeDesc) badgeDesc.textContent = preset.descricao;
+
+        this.renderizarTabela();
+        this.sincronizarHeredograma();
+
+        // Se o usuário estiver na tela do heredograma, reajusta visualização
+        const viewHeredograma = document.getElementById("view-heredograma");
+        if (viewHeredograma && viewHeredograma.style.display !== "none") {
+            setTimeout(() => {
+                if (window.HeredogramaEngine && typeof window.HeredogramaEngine.autoFit === "function") {
+                    window.HeredogramaEngine.autoFit();
+                }
+            }, 60);
         }
-        const countTab = document.getElementById("count-tab-parentes");
-        if (countTab) {
-            countTab.textContent = total;
+    },
+
+    /**
+     * Gera e carrega uma família aleatória de Estresse Máximo (20+ parentes, 4 gerações, múltiplos casamentos)
+     */
+    carregarCasoAleatorio: function() {
+        if (!window.GeradorCasosAleatorios || typeof window.GeradorCasosAleatorios.gerarCasoExtremo !== "function") {
+            alert("Gerador de Casos Aleatórios não disponível.");
+            return;
         }
-        this.verificarDuplicidades();
+
+        const caso = window.GeradorCasosAleatorios.gerarCasoExtremo();
+        this.parentes = JSON.parse(JSON.stringify(caso.parentes)).map(p => {
+            if (!p.exameGenetico) {
+                p.exameGenetico = { status: "nao_realizado", gene: "", variante: "" };
+            }
+            return p;
+        });
+
+        const badgeDesc = document.getElementById("case-description-text");
+        if (badgeDesc) badgeDesc.textContent = caso.descricao;
+
+        const selectPreset = document.getElementById("select-preset-didatico");
+        if (selectPreset) selectPreset.value = "";
+
+        this.renderizarTabela();
+        this.sincronizarHeredograma();
+
+        const viewHeredograma = document.getElementById("view-heredograma");
+        if (viewHeredograma && viewHeredograma.style.display !== "none") {
+            setTimeout(() => {
+                if (window.HeredogramaEngine && typeof window.HeredogramaEngine.autoFit === "function") {
+                    window.HeredogramaEngine.autoFit();
+                }
+            }, 60);
+        }
+    },
+
+    /**
+     * Alterna para a visualização do Heredograma em Tela Cheia (Opção 2)
+     */
+    atualizarAbasAtivas: function(abaAtiva) {
+        document.querySelectorAll('.tab-nav-btn').forEach(btn => {
+            const isActive = btn.dataset.tab === abaAtiva;
+            btn.classList.toggle('is-active', isActive);
+            btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        });
+    },
+
+    abrirAbaIA: function() {
+        const viewIA = document.getElementById("view-ia");
+        const viewTabela = document.getElementById("view-tabela");
+        const viewHeredograma = document.getElementById("view-heredograma");
+        if (viewTabela) {
+            viewTabela.style.display = "none";
+            viewTabela.classList.remove("is-active-view");
+        }
+        if (viewHeredograma) {
+            viewHeredograma.style.display = "none";
+            viewHeredograma.classList.remove("is-active-view");
+        }
+        if (viewIA) {
+            viewIA.style.display = "block";
+            viewIA.classList.add("is-active-view");
+        }
+        this.atualizarAbasAtivas('ia');
+    },
+
+    abrirHeredograma: function() {
+        const viewIA = document.getElementById("view-ia");
+        const viewTabela = document.getElementById("view-tabela");
+        const viewHeredograma = document.getElementById("view-heredograma");
+        if (viewIA) {
+            viewIA.style.display = "none";
+            viewIA.classList.remove("is-active-view");
+        }
+        if (viewTabela) viewTabela.style.display = "none";
+        if (viewHeredograma) {
+            viewHeredograma.style.display = "block";
+            viewHeredograma.classList.add("is-active-view");
+        }
+        if (viewTabela) viewTabela.classList.remove("is-active-view");
+
+        this.atualizarAbasAtivas('heredograma');
+        this.sincronizarHeredograma();
+
+        setTimeout(() => {
+            if (window.HeredogramaEngine && typeof window.HeredogramaEngine.autoFit === "function") {
+                window.HeredogramaEngine.autoFit();
+            }
+        }, 80);
+    },
+
+    /**
+     * Retorna da tela do Heredograma para a tela de edição da Tabela
+     */
+    voltarParaTabela: function() {
+        const viewIA = document.getElementById("view-ia");
+        const viewTabela = document.getElementById("view-tabela");
+        const viewHeredograma = document.getElementById("view-heredograma");
+        if (viewIA) {
+            viewIA.style.display = "none";
+            viewIA.classList.remove("is-active-view");
+        }
+        if (viewHeredograma) {
+            viewHeredograma.style.display = "none";
+            viewHeredograma.classList.remove("is-active-view");
+        }
+        if (viewTabela) {
+            viewTabela.style.display = "block";
+            viewTabela.classList.add("is-active-view");
+        }
+        this.atualizarAbasAtivas('tabela');
     },
 
     sincronizarHeredograma: function() {
-        // No projeto do Formulário não há heredograma gráfico a sincronizar.
-        // Mantido como alias leve para atualização de contadores.
-        this.atualizarContadores();
+        // Envia apenas parentes válidos e sem duplicidade para desenhar
+        const parentesValidos = this.parentes.filter(p => {
+            const vA = validarCodigoCodA(p.codA);
+            if (!vA.valido) return false;
+
+            if (vA.isConjuge) {
+                p.isConjuge = true;
+                const bVal = (p.codB !== "" && p.codB !== null && p.codB !== undefined) ? parseInt(p.codB, 10) : (vA.codB || 0);
+                p.codB = bVal;
+                const tronco = vA.parceiro.split('.')[0];
+                p.parceiro = bVal > 0 ? `${tronco}.${bVal}` : vA.parceiro;
+                if (p.codC === "" || p.codC === null || p.codC === undefined) p.codC = 0;
+                return true;
+            }
+
+            if (p.codB === "" || p.codB === null || p.codB === undefined) p.codB = 0;
+            if (p.codC === "" || p.codC === null || p.codC === undefined) p.codC = 0;
+            return true;
+        });
+
+        HeredogramaEngine.renderizar(parentesValidos);
+        const countBadges = document.querySelectorAll(".count-total-parentes, #count-total-parentes, #count-total-parentes-heredograma");
+        countBadges.forEach(b => {
+            b.textContent = `${this.parentes.length} membros`;
+        });
     },
 
     /**
@@ -1107,9 +1518,19 @@ const TabelaParentes = {
                 label = sexoSugerido === "F" ? `${prefixOrdinalFem}Madrasta (Cônjuge do Pai)` : `${prefixOrdinal}Cônjuge do Pai`;
             } else if (codParceiroTronco === "C1" && bParceiro === 0) {
                 label = sexoSugerido === "M" ? `${prefixOrdinal}Padrasto (Cônjuge da Mãe)` : `${prefixOrdinalFem}Cônjuge da Mãe`;
+            } else if (codParceiroTronco === "D1" && bParceiro === 0) {
+                label = `${prefixOrdinal}Cônjuge do Avô Paterno`;
+            } else if (codParceiroTronco === "E1" && bParceiro === 0) {
+                label = `${prefixOrdinal}Cônjuge da Avó Paterna`;
+            } else if (codParceiroTronco === "F1" && bParceiro === 0) {
+                label = `${prefixOrdinal}Cônjuge do Avô Materno`;
+            } else if (codParceiroTronco === "G1" && bParceiro === 0) {
+                label = `${prefixOrdinal}Cônjuge da Avó Materna`;
             } else {
                 const rotuloParceiro = parceiro.parentesco || codParceiroCompleto;
-                label = `${prefixOrdinal}Cônjuge de ${rotuloParceiro} (${codParceiroCompleto})`;
+                const prep = (rotuloParceiro.startsWith("Tio") || rotuloParceiro.startsWith("Irmão") || rotuloParceiro.startsWith("Primo") || rotuloParceiro.startsWith("Filho") || rotuloParceiro.startsWith("Sobrinho") || rotuloParceiro.startsWith("Neto")) ? "do " :
+                             (rotuloParceiro.startsWith("Tia") || rotuloParceiro.startsWith("Irmã") || rotuloParceiro.startsWith("Prima") || rotuloParceiro.startsWith("Filha") || rotuloParceiro.startsWith("Sobrinha") || rotuloParceiro.startsWith("Neta")) ? "da " : "de ";
+                label = `${prefixOrdinal}Cônjuge ${prep}${rotuloParceiro} (${codParceiroCompleto})`;
             }
 
             opcoes.push({
@@ -1119,7 +1540,7 @@ const TabelaParentes = {
                 grau: "N",
                 codA: `Z${idxSugerido}.${codParceiroTronco}`,
                 codB: bParceiro,
-                codC: cParceiro !== "" ? cParceiro : 0,
+                codC: cParceiro,
                 isDynamicSpouse: true,
                 parceiro: codParceiroCompleto,
                 indiceConjuge: idxSugerido
@@ -1136,7 +1557,7 @@ const TabelaParentes = {
     corrigirSequenciaCodigo: function(linhaIndex) {
         const p = this.parentes[linhaIndex];
         if (!p || !p.codA) return;
-        if ((p.codA || "").toUpperCase().trim() === "A1" && (parseInt(p.codB, 10) || 0) === 0 && (parseInt(p.codC, 10) || 0) === 0) return;
+        if (this.config && this.config.travarProbando && this._isProbando(p)) return;
 
         const val = validarCodigoCodA(p.codA);
         if (!val.valido) return;
@@ -1239,22 +1660,9 @@ const TabelaParentes = {
 
         tbody.innerHTML = "";
 
-        // Garante que o Probando (A1.0.0) sempre exista e esteja sincronizado com o formulário
-        if (!Array.isArray(this.parentes) || this.parentes.length === 0) {
-            this.parentes = [this.obterDadosProbandoDoFormulario()];
-        } else {
-            let probandoIndex = this.parentes.findIndex(p => (p.codA || "").toUpperCase().trim() === "A1" && (parseInt(p.codB, 10) || 0) === 0 && (parseInt(p.codC, 10) || 0) === 0);
-            if (probandoIndex === -1) {
-                this.parentes.unshift(this.obterDadosProbandoDoFormulario());
-            } else {
-                Object.assign(this.parentes[probandoIndex], this.obterDadosProbandoDoFormulario());
-            }
-        }
-
         this.parentes.forEach((p, index) => {
             const tr = document.createElement("tr");
-            const isProbando = (p.codA || "").toUpperCase().trim() === "A1" && (parseInt(p.codB, 10) || 0) === 0 && (parseInt(p.codC, 10) || 0) === 0;
-
+            const isProbando = p.codA === "A1" && (parseInt(p.codB, 10) || 0) === 0 && (parseInt(p.codC, 10) || 0) === 0;
             if (isProbando) {
                 tr.classList.add("is-probando-row");
                 tr.setAttribute("data-probando", "true");
@@ -1391,101 +1799,131 @@ const TabelaParentes = {
             inCodA.addEventListener("focus", function() { this.select(); });
             inCodA.addEventListener("click", function() { this.select(); });
 
-            if (isProbando) {
-                inCodA.value = "A1";
-                inCodA.readOnly = true;
-                inCodA.classList.add("is-probando-field", "is-valid");
-                inCodA.title = "Probando (Caso Índice) - Código fixo A1 (somente visualização)";
-                inCodA.setAttribute("aria-readonly", "true");
-                tdCodA.title = inCodA.title;
-            } else {
-                const testA = validarCodigoCodA(p.codA);
-                if (p.codA && testA.valido) {
+            const testA = validarCodigoCodA(p.codA);
+            if (p.codA && testA.valido) {
+                inCodA.classList.add("is-valid");
+            } else if (p.codA) {
+                inCodA.classList.add("is-invalid");
+                inCodA.title = testA.mensagem;
+            }
+
+            inCodA.addEventListener("input", (e) => {
+                const upper = e.target.value.toUpperCase().trim();
+                e.target.value = upper;
+                p.codA = upper;
+
+                const res = validarCodigoCodA(upper);
+                if (res.valido) {
+                    inCodA.classList.remove("is-invalid");
                     inCodA.classList.add("is-valid");
-                } else if (p.codA) {
+                    inCodA.title = `Código Válido: ${res.codigoCanico}`;
+                } else if (upper.startsWith("Z")) {
+                    inCodA.classList.remove("is-invalid");
+                    inCodA.classList.add("is-valid");
+                    inCodA.title = "Código de Cônjuge: selecione o parceiro em Parentesco ou complete o código (ex: Z1.A1, Z1.A2)";
+                } else if (upper !== "") {
+                    inCodA.classList.remove("is-valid");
                     inCodA.classList.add("is-invalid");
-                    inCodA.title = testA.mensagem;
+                    inCodA.title = res.mensagem;
+                }
+                this.verificarDuplicidades();
+
+                // Se o usuário digitou Z no codA, transforma a lista de parentescos em lista de cônjuges e abre o dropdown
+                if (upper === "Z") {
+                    if (wrapParentesco && inParentesco) {
+                        ParentescoCombobox.abrir(wrapParentesco, inParentesco, index, (idx, label, fechar = true, itemObj = null) => {
+                            this.aplicarDeducaoPorParentesco(idx, label, inCodA, inCodB, inCodC, selSexo, itemObj);
+                        }, "");
+                    }
+                } else if (upper.startsWith("Z") && ParentescoCombobox.menuEl && ParentescoCombobox.menuEl.classList.contains("is-active") && ParentescoCombobox.activeRowIndex === index) {
+                    ParentescoCombobox.filtrar(upper);
+                }
+            });
+
+            inCodA.addEventListener("blur", () => {
+                // Auto-correção visual imediata do formato (ex: ZA2 -> Z1.A2, Z1.A1.1 -> Z1.A1 + codB 1, A1.1.1.1 -> A1 + codB 1 + codC 1.1)
+                const vPre = validarCodigoCodA(p.codA);
+                if (vPre.valido) {
+                    p.codA = vPre.codigoCanico;
+                    if (vPre.codB !== null && vPre.codB !== undefined && vPre.codB > 0) {
+                        p.codB = vPre.codB;
+                        if (inCodB) inCodB.value = String(vPre.codB);
+                    }
+                    if (vPre.codC !== null && vPre.codC !== undefined) {
+                        p.codC = vPre.codC;
+                        if (inCodC) inCodC.value = String(vPre.codC);
+                    } else if (p.codC === "" || p.codC === null || p.codC === undefined) {
+                        p.codC = 0;
+                        if (inCodC) inCodC.value = "0";
+                    }
                 }
 
-                inCodA.addEventListener("input", (e) => {
-                    const upper = e.target.value.toUpperCase().trim();
-                    e.target.value = upper;
-                    p.codA = upper;
+                // Auto-correção de buracos e sequenciamento (ex: A5 -> A3, Z4.A1 -> Z2.A1)
+                this.corrigirSequenciaCodigo(index);
+                inCodA.value = p.codA;
 
-                    const res = validarCodigoCodA(upper);
-                    if (res.valido) {
-                        inCodA.classList.remove("is-invalid");
-                        inCodA.classList.add("is-valid");
-                        inCodA.title = `Código Válido: ${res.codigoCanico}`;
-                    } else if (upper.startsWith("Z")) {
-                        inCodA.classList.remove("is-invalid");
-                        inCodA.classList.add("is-valid");
-                        inCodA.title = "Código de Cônjuge: selecione o parceiro em Parentesco ou complete o código (ex: Z1.A1, Z1.A2)";
-                    } else if (upper !== "") {
-                        inCodA.classList.remove("is-valid");
-                        inCodA.classList.add("is-invalid");
-                        inCodA.title = res.mensagem;
-                    }
-                    this.verificarDuplicidades();
+                const res = validarCodigoCodA(p.codA);
+                if (res.valido) {
+                    inCodA.classList.remove("is-invalid");
+                    inCodA.classList.add("is-valid");
 
-                    // Se o usuário digitou Z no codA, transforma a lista de parentescos em lista de cônjuges e abre o dropdown
-                    if (upper === "Z") {
-                        if (wrapParentesco && inParentesco) {
-                            ParentescoCombobox.abrir(wrapParentesco, inParentesco, index, (idx, label, fechar = true, itemObj = null) => {
-                                this.aplicarDeducaoPorParentesco(idx, label, inCodA, inCodB, inCodC, selSexo, itemObj);
-                            }, "");
-                        }
-                    } else if (upper.startsWith("Z") && ParentescoCombobox.menuEl && ParentescoCombobox.menuEl.classList.contains("is-active") && ParentescoCombobox.activeRowIndex === index) {
-                        ParentescoCombobox.filtrar(upper);
-                    }
-                });
-
-                inCodA.addEventListener("blur", () => {
-                    // Auto-correção visual imediata do formato (ex: ZA2 -> Z1.A2, Z.A2 -> Z1.A2, Z2A1 -> Z2.A1)
-                    const vPre = validarCodigoCodA(p.codA);
-                    if (vPre.valido) {
-                        p.codA = vPre.codigoCanico;
-                    }
-
-                    // Auto-correção de buracos e sequenciamento (ex: A5 -> A3, Z4.A1 -> Z2.A1)
-                    this.corrigirSequenciaCodigo(index);
-                    inCodA.value = p.codA;
-
-                    const res = validarCodigoCodA(p.codA);
-                    if (res.valido) {
-                        inCodA.classList.remove("is-invalid");
-                        inCodA.classList.add("is-valid");
-
-                        // Sugestão de sexo APENAS se estiver vazio
-                        if (!p.sexo || p.sexo === "") {
-                            if (res.isConjuge) {
-                                const parceiroParente = this.parentes.find(item => item.codA === res.parceiro && (parseInt(item.codB, 10) || 0) === (parseInt(p.codB, 10) || 0));
-                                if (parceiroParente && parceiroParente.sexo) {
-                                    p.sexo = parceiroParente.sexo === "F" ? "M" : "F";
-                                    selSexo.value = p.sexo;
-                                }
-                            } else if ((parseInt(p.codB, 10) || 0) === 0 && res.numero === 1) {
-                                // Apenas para ascendentes diretos (B1=Pai, C1=Mãe, D1=Avô, E1=Avó, etc.)
-                                if (["C", "E", "G", "I", "K", "M", "O"].includes(res.ramo)) {
-                                    p.sexo = "F";
-                                    selSexo.value = "F";
-                                } else if (["B", "D", "F", "H", "J", "L", "N"].includes(res.ramo)) {
-                                    p.sexo = "M";
-                                    selSexo.value = "M";
-                                }
+                    // Sugestão de sexo APENAS se estiver vazio
+                    if (!p.sexo || p.sexo === "") {
+                        if (res.isConjuge) {
+                            const bBusca = parseInt(p.codB, 10) || 0;
+                            const tronco = res.parceiro.split('.')[0];
+                            const parceiroParente = this.parentes.find(item => item.codA === tronco && (parseInt(item.codB, 10) || 0) === bBusca);
+                            if (parceiroParente && parceiroParente.sexo) {
+                                p.sexo = parceiroParente.sexo === "F" ? "M" : "F";
+                                selSexo.value = p.sexo;
+                            }
+                        } else if ((parseInt(p.codB, 10) || 0) === 0 && res.numero === 1) {
+                            // Apenas para ascendentes diretos (B1=Pai, C1=Mãe, D1=Avô, E1=Avó, etc.)
+                            if (["C", "E", "G", "I", "K", "M", "O"].includes(res.ramo)) {
+                                p.sexo = "F";
+                                selSexo.value = "F";
+                            } else if (["B", "D", "F", "H", "J", "L", "N"].includes(res.ramo)) {
+                                p.sexo = "M";
+                                selSexo.value = "M";
                             }
                         }
-
-                        // Dedução e sugestão de parentesco com base no código e no sexo atual
-                        const parentescoSugerido = deduzirParentescoPorCodigo(p.codA, p.codB, p.codC, p.sexo);
-                        p.parentesco = parentescoSugerido;
-                        if (inParentesco) inParentesco.value = parentescoSugerido || "";
                     }
 
-                    this.verificarDuplicidades();
-                    this.sincronizarHeredograma();
-                });
-            }
+                    // Se for cônjuge, persiste parceiro e mantém codC se já existir
+                    if (res.isConjuge) {
+                        if (p.codB === "" || p.codB === null || p.codB === undefined) {
+                            p.codB = (res.codB !== null && res.codB !== undefined) ? res.codB : 0;
+                            if (inCodB) inCodB.value = String(p.codB);
+                        }
+                        if (p.codC === "" || p.codC === null || p.codC === undefined) {
+                            p.codC = (res.codC !== null && res.codC !== undefined) ? res.codC : 0;
+                            if (inCodC) inCodC.value = String(p.codC);
+                        }
+                        p.isConjuge = true;
+                        const bNum = parseInt(p.codB, 10) || (res.codB || 0);
+                        const cStr = String(p.codC !== null && p.codC !== undefined ? p.codC : "0").trim();
+                        const tronco = res.parceiro.split('.')[0];
+                        p.parceiro = (cStr !== "" && cStr !== "0") ? `${tronco}.${bNum}.${cStr}` : (bNum > 0 ? `${tronco}.${bNum}` : tronco);
+                    } else {
+                        if (p.codB === "" || p.codB === null || p.codB === undefined) {
+                            p.codB = 0;
+                            if (inCodB) inCodB.value = "0";
+                        }
+                        if (p.codC === "" || p.codC === null || p.codC === undefined) {
+                            p.codC = 0;
+                            if (inCodC) inCodC.value = "0";
+                        }
+                    }
+
+                    // Dedução e sugestão de parentesco com base no código e no sexo atual
+                    const parentescoSugerido = deduzirParentescoPorCodigo(p.codA, p.codB, p.codC, p.sexo);
+                    p.parentesco = parentescoSugerido;
+                    if (inParentesco) inParentesco.value = parentescoSugerido || "";
+                }
+
+                this.verificarDuplicidades();
+                this.sincronizarHeredograma();
+            });
             tdCodA.appendChild(inCodA);
 
             // 2. codB (Input Text apenas para Números >= 0)
@@ -1496,43 +1934,35 @@ const TabelaParentes = {
             inCodB.maxLength = 3;
             inCodB.className = "table-input-code";
             inCodB.style.width = "36px";
+            inCodB.style.textAlign = "center";
             inCodB.value = (p.codB !== null && p.codB !== undefined && p.codB !== "") ? p.codB : "";
             inCodB.placeholder = "0";
 
             inCodB.addEventListener("focus", function() { this.select(); });
             inCodB.addEventListener("click", function() { this.select(); });
 
-            if (isProbando) {
-                inCodB.value = "0";
-                inCodB.readOnly = true;
-                inCodB.classList.add("is-probando-field");
-                inCodB.title = "Probando - Fixo 0 (somente visualização)";
-                inCodB.setAttribute("aria-readonly", "true");
-                tdCodB.title = inCodB.title;
-            } else {
-                inCodB.addEventListener("input", (e) => {
-                    // Permite apenas dígitos
-                    const numOnly = e.target.value.replace(/\D/g, "");
-                    e.target.value = numOnly;
-                    p.codB = numOnly === "" ? "" : parseInt(numOnly, 10);
-                    this.verificarDuplicidades();
-                });
+            inCodB.addEventListener("input", (e) => {
+                // Permite apenas dígitos
+                const numOnly = e.target.value.replace(/\D/g, "");
+                e.target.value = numOnly;
+                p.codB = numOnly === "" ? "" : parseInt(numOnly, 10);
+                this.verificarDuplicidades();
+            });
 
-                inCodB.addEventListener("blur", () => {
-                    if (p.codA && p.codB === "") {
-                        p.codB = 0;
-                        inCodB.value = "0";
-                    }
-                    this.corrigirSequenciaCodigo(index);
-                    inCodB.value = p.codB !== "" ? p.codB : "";
-                    this.aplicarDeducaoPorCodigo(index, inCodA, inParentesco, selSexo);
-                    this.verificarDuplicidades();
-                    this.sincronizarHeredograma();
-                });
-            }
+            inCodB.addEventListener("blur", () => {
+                if (p.codA && p.codB === "") {
+                    p.codB = 0;
+                    inCodB.value = "0";
+                }
+                this.corrigirSequenciaCodigo(index);
+                inCodB.value = p.codB !== "" ? p.codB : "";
+                this.aplicarDeducaoPorCodigo(index, inCodA, inParentesco, selSexo);
+                this.verificarDuplicidades();
+                this.sincronizarHeredograma();
+            });
             tdCodB.appendChild(inCodB);
 
-            // 3. codC (Input Text apenas para Números >= 0)
+            // 3. codC (Input Text para Números >= 0 ou Formato 2-em-1 para bisnetos, ex: 1.1)
             const tdCodC = document.createElement("td");
             tdCodC.className = "col-codc";
             inCodC = document.createElement("input");
@@ -1540,46 +1970,38 @@ const TabelaParentes = {
             inCodC.maxLength = 5;
             inCodC.className = "table-input-code";
             inCodC.style.width = "38px";
+            inCodC.style.textAlign = "center";
             inCodC.value = (p.codC !== null && p.codC !== undefined && p.codC !== "") ? p.codC : "";
             inCodC.placeholder = "0";
 
             inCodC.addEventListener("focus", function() { this.select(); });
             inCodC.addEventListener("click", function() { this.select(); });
 
-            if (isProbando) {
-                inCodC.value = "0";
-                inCodC.readOnly = true;
-                inCodC.classList.add("is-probando-field");
-                inCodC.title = "Probando - Fixo 0 (somente visualização)";
-                inCodC.setAttribute("aria-readonly", "true");
-                tdCodC.title = inCodC.title;
-            } else {
-                inCodC.addEventListener("input", (e) => {
-                    // Permite apenas dígitos e ponto (formato 2-em-1 para bisnetos, ex: 1.1)
-                    let val = e.target.value.replace(/[^0-9.]/g, "");
-                    const parts = val.split(".");
-                    if (parts.length > 2) {
-                        val = parts[0] + "." + parts.slice(1).join("");
-                    }
-                    e.target.value = val;
-                    p.codC = val === "" ? "" : val;
-                    this.verificarDuplicidades();
-                });
+            inCodC.addEventListener("input", (e) => {
+                // Permite apenas dígitos e ponto (formato 2-em-1 para bisnetos, ex: 1.1)
+                let val = e.target.value.replace(/[^0-9.]/g, "");
+                const parts = val.split(".");
+                if (parts.length > 2) {
+                    val = parts[0] + "." + parts.slice(1).join("");
+                }
+                e.target.value = val;
+                p.codC = val === "" ? "" : val;
+                this.verificarDuplicidades();
+            });
 
-                inCodC.addEventListener("blur", () => {
-                    if (p.codA && (p.codC === "" || p.codC === null || p.codC === undefined)) {
-                        p.codC = 0;
-                        inCodC.value = "0";
-                    }
-                    if (typeof p.codC === "string" && p.codC.endsWith(".")) {
-                        p.codC = p.codC.slice(0, -1);
-                        inCodC.value = p.codC;
-                    }
-                    this.aplicarDeducaoPorCodigo(index, inCodA, inParentesco, selSexo);
-                    this.verificarDuplicidades();
-                    this.sincronizarHeredograma();
-                });
-            }
+            inCodC.addEventListener("blur", () => {
+                if (p.codA && (p.codC === "" || p.codC === null || p.codC === undefined)) {
+                    p.codC = 0;
+                    inCodC.value = "0";
+                }
+                if (typeof p.codC === "string" && p.codC.endsWith(".")) {
+                    p.codC = p.codC.slice(0, -1);
+                    inCodC.value = p.codC;
+                }
+                this.aplicarDeducaoPorCodigo(index, inCodA, inParentesco, selSexo);
+                this.verificarDuplicidades();
+                this.sincronizarHeredograma();
+            });
             tdCodC.appendChild(inCodC);
 
             // 4. Sexo (Select posicionado ANTES do Parentesco)
@@ -1594,37 +2016,33 @@ const TabelaParentes = {
                 <option value="M" ${p.sexo === "M" ? "selected" : ""}>M (Masculino)</option>
                 <option value="I" ${p.sexo === "I" ? "selected" : ""}>I (Indet.)</option>
             `;
+            selSexo.addEventListener("change", (e) => {
+                const novoSexo = e.target.value;
+                p.sexo = novoSexo;
 
-            if (isProbando) {
-                selSexo.disabled = true;
-                selSexo.classList.add("is-probando-field");
-                selSexo.title = "Sexo puxado da Aba 1 (Identificação) - Somente visualização";
-                tdSexo.title = selSexo.title;
-            } else {
-                selSexo.addEventListener("change", (e) => {
-                    const novoSexo = e.target.value;
-                    p.sexo = novoSexo;
-
-                    // Reatividade mútua de gênero:
-                    // O código (codA, codB, codC) NUNCA é alterado ao trocar de sexo!
-                    // O parentesco é recalculado exclusivamente na sua forma gramatical adequada.
-                    if (p.codA && p.codA.trim() !== "") {
-                        const parentescoAtualizado = deduzirParentescoPorCodigo(p.codA, p.codB, p.codC, novoSexo);
-                        if (parentescoAtualizado) {
-                            p.parentesco = parentescoAtualizado;
-                            if (inParentesco) inParentesco.value = parentescoAtualizado;
-                        }
-                    } else if (p.parentesco) {
-                        const parentescoFlexionado = flexionarGeneroParentesco(p.parentesco, novoSexo);
-                        if (parentescoFlexionado !== p.parentesco) {
-                            p.parentesco = parentescoFlexionado;
-                            if (inParentesco) inParentesco.value = parentescoFlexionado;
-                        }
+                // Reatividade mútua de gênero:
+                // O código (codA, codB, codC) NUNCA é alterado ao trocar de sexo!
+                // O parentesco é recalculado exclusivamente na sua forma gramatical adequada.
+                if (p.codA && p.codA.trim() !== "") {
+                    const parentescoAtualizado = deduzirParentescoPorCodigo(p.codA, p.codB, p.codC, novoSexo);
+                    if (parentescoAtualizado) {
+                        p.parentesco = parentescoAtualizado;
+                        if (inParentesco) inParentesco.value = parentescoAtualizado;
                     }
+                } else if (p.parentesco) {
+                    const parentescoFlexionado = flexionarGeneroParentesco(p.parentesco, novoSexo);
+                    if (parentescoFlexionado !== p.parentesco) {
+                        p.parentesco = parentescoFlexionado;
+                        if (inParentesco) inParentesco.value = parentescoFlexionado;
+                    }
+                }
 
-                    this.sincronizarHeredograma();
-                });
-            }
+                if (Array.isArray(p.diags) && typeof resolverDiagnosticoRedcap === "function") {
+                    p.diags = p.diags.map(d => resolverDiagnosticoRedcap(d, novoSexo));
+                }
+
+                this.sincronizarHeredograma();
+            });
             tdSexo.appendChild(selSexo);
 
             // 5. Parentesco (Combobox Inteligente e Reativo com Busca e Dropdown)
@@ -1656,19 +2074,9 @@ const TabelaParentes = {
             wrapParentesco.appendChild(btnArrowParentesco);
             tdParentesco.appendChild(wrapParentesco);
 
-            if (isProbando) {
-                inParentesco.value = "Probando (Paciente)";
-                inParentesco.readOnly = true;
-                inParentesco.classList.add("is-probando-field");
-                inParentesco.title = "Probando (Caso Índice) - Somente visualização";
-                inParentesco.setAttribute("aria-readonly", "true");
-                btnArrowParentesco.style.display = "none";
-                tdParentesco.title = inParentesco.title;
-            } else {
-                ParentescoCombobox.attach(wrapParentesco, inParentesco, btnArrowParentesco, index, (idx, label, fechar = true, itemObj = null) => {
-                    this.aplicarDeducaoPorParentesco(idx, label, inCodA, inCodB, inCodC, selSexo, itemObj);
-                });
-            }
+            ParentescoCombobox.attach(wrapParentesco, inParentesco, btnArrowParentesco, index, (idx, label, fechar = true, itemObj = null) => {
+                this.aplicarDeducaoPorParentesco(idx, label, inCodA, inCodB, inCodC, selSexo, itemObj);
+            });
 
             // 6. Idade Atual (Number Input)
             const tdIdade = document.createElement("td");
@@ -1679,33 +2087,24 @@ const TabelaParentes = {
             inIdade.min = "0";
             inIdade.max = "120";
             inIdade.className = "table-input-number";
-            inIdade.style.width = "46px";
+            inIdade.style.width = "42px";
             inIdade.style.padding = "5px 2px";
             inIdade.style.textAlign = "center";
-            inIdade.value = (p.idade !== null && p.idade !== undefined) ? p.idade : "";
+            inIdade.value = p.idade !== null && p.idade !== undefined ? p.idade : "";
             inIdade.placeholder = "Idade";
+            inIdade.addEventListener("input", (e) => {
+                const val = e.target.value === "" ? null : parseInt(e.target.value, 10);
+                p.idade = val;
 
-            if (isProbando) {
-                inIdade.readOnly = true;
-                inIdade.classList.add("is-probando-field");
-                inIdade.title = "Idade puxada da Aba 1 (Identificação) - Somente visualização";
-                inIdade.setAttribute("aria-readonly", "true");
-                tdIdade.title = inIdade.title;
-            } else {
-                inIdade.addEventListener("input", (e) => {
-                    const val = e.target.value === "" ? null : parseInt(e.target.value, 10);
-                    p.idade = val;
-
-                    if (val !== null && !isNaN(val) && val >= 0 && val <= 120) {
-                        const anoCalculado = this.calcularAnoNascPorIdade(val);
-                        p.anoNasc = anoCalculado;
-                        inAno.value = anoCalculado;
-                    } else if (val === null) {
-                        p.idade = null;
-                    }
-                    this.sincronizarHeredograma();
-                });
-            }
+                if (val !== null && !isNaN(val) && val >= 0 && val <= 120) {
+                    const anoCalculado = this.calcularAnoNascPorIdade(val);
+                    p.anoNasc = anoCalculado;
+                    inAno.value = anoCalculado;
+                } else if (val === null) {
+                    p.idade = null;
+                }
+                this.sincronizarHeredograma();
+            });
             tdIdade.appendChild(inIdade);
 
             // 7. Ano de Nascimento (Number Input)
@@ -1720,30 +2119,21 @@ const TabelaParentes = {
             inAno.style.width = "52px";
             inAno.style.padding = "5px 2px";
             inAno.style.textAlign = "center";
-            inAno.value = (p.anoNasc !== null && p.anoNasc !== undefined) ? p.anoNasc : "";
+            inAno.value = p.anoNasc !== null && p.anoNasc !== undefined ? p.anoNasc : "";
             inAno.placeholder = "Ano";
+            inAno.addEventListener("input", (e) => {
+                const val = e.target.value === "" ? null : parseInt(e.target.value, 10);
+                p.anoNasc = val;
 
-            if (isProbando) {
-                inAno.readOnly = true;
-                inAno.classList.add("is-probando-field");
-                inAno.title = "Ano de Nascimento puxado da Aba 1 (Identificação) - Somente visualização";
-                inAno.setAttribute("aria-readonly", "true");
-                tdAno.title = inAno.title;
-            } else {
-                inAno.addEventListener("input", (e) => {
-                    const val = e.target.value === "" ? null : parseInt(e.target.value, 10);
-                    p.anoNasc = val;
-
-                    if (val !== null && !isNaN(val) && String(val).length === 4 && val >= 1850) {
-                        const idadeCalculada = this.calcularIdadePorAnoNasc(val);
-                        p.idade = idadeCalculada;
-                        inIdade.value = idadeCalculada;
-                    } else if (val === null) {
-                        p.anoNasc = null;
-                    }
-                    this.sincronizarHeredograma();
-                });
-            }
+                if (val !== null && !isNaN(val) && String(val).length === 4 && val >= 1850) {
+                    const idadeCalculada = this.calcularIdadePorAnoNasc(val);
+                    p.idade = idadeCalculada;
+                    inIdade.value = idadeCalculada;
+                } else if (val === null) {
+                    p.anoNasc = null;
+                }
+                this.sincronizarHeredograma();
+            });
             tdAno.appendChild(inAno);
 
             // 8. Estado Vital (Select: Vivo / Falecido)
@@ -1753,33 +2143,24 @@ const TabelaParentes = {
             selVital.className = "table-select";
             selVital.style.minWidth = "82px";
             selVital.style.padding = "5px 2px";
-
-            if (isProbando) {
-                selVital.innerHTML = `<option value="Vivo" selected>Vivo</option>`;
-                selVital.disabled = true;
-                selVital.classList.add("is-probando-field");
-                selVital.title = "Probando em atendimento clínico (Vivo) - Somente visualização";
-                tdVital.title = selVital.title;
-            } else {
-                selVital.innerHTML = `
-                    <option value="Vivo" ${p.estadoVital === "Vivo" ? "selected" : ""}>Vivo</option>
-                    <option value="Falecido" ${p.estadoVital === "Falecido" ? "selected" : ""}>Falecido</option>
-                `;
-                selVital.addEventListener("change", (e) => {
-                    p.estadoVital = e.target.value;
-                    const isFalecido = p.estadoVital === "Falecido";
-                    inMorte.disabled = !isFalecido;
-                    inMorte.tabIndex = isFalecido ? 0 : -1;
-                    inMorte.style.visibility = isFalecido ? "visible" : "hidden";
-                    if (!isFalecido) {
-                        p.idadeMorte = null;
-                        inMorte.value = "";
-                    } else {
-                        setTimeout(() => inMorte.focus(), 50);
-                    }
-                    this.sincronizarHeredograma();
-                });
-            }
+            selVital.innerHTML = `
+                <option value="Vivo" ${p.estadoVital === "Vivo" ? "selected" : ""}>Vivo</option>
+                <option value="Falecido" ${p.estadoVital === "Falecido" ? "selected" : ""}>Falecido</option>
+            `;
+            selVital.addEventListener("change", (e) => {
+                p.estadoVital = e.target.value;
+                const isFalecido = p.estadoVital === "Falecido";
+                inMorte.disabled = !isFalecido;
+                inMorte.tabIndex = isFalecido ? 0 : -1;
+                inMorte.style.visibility = isFalecido ? "visible" : "hidden";
+                if (!isFalecido) {
+                    p.idadeMorte = null;
+                    inMorte.value = "";
+                } else {
+                    setTimeout(() => inMorte.focus(), 50);
+                }
+                this.sincronizarHeredograma();
+            });
             tdVital.appendChild(selVital);
 
             // 9. Idade de Falecimento (Number Input - Visível apenas para Falecido)
@@ -1791,95 +2172,99 @@ const TabelaParentes = {
             inMorte.min = "0";
             inMorte.max = "120";
             inMorte.className = "table-input-number";
-            inMorte.style.width = "46px";
+            inMorte.style.width = "44px";
             inMorte.style.padding = "5px 2px";
             inMorte.style.textAlign = "center";
-            inMorte.value = (p.idadeMorte !== null && p.idadeMorte !== undefined) ? p.idadeMorte : "";
+            inMorte.value = p.idadeMorte !== null && p.idadeMorte !== undefined ? p.idadeMorte : "";
             inMorte.placeholder = "Idade";
             inMorte.title = "Idade de Falecimento (se falecido)";
-
-            const isFalecidoInicial = !isProbando && p.estadoVital === "Falecido";
+            
+            const isFalecidoInicial = p.estadoVital === "Falecido";
             inMorte.disabled = !isFalecidoInicial;
             inMorte.tabIndex = isFalecidoInicial ? 0 : -1;
             inMorte.style.visibility = isFalecidoInicial ? "visible" : "hidden";
 
-            if (isProbando) {
-                inMorte.value = "";
-                inMorte.readOnly = true;
-                inMorte.disabled = true;
-                inMorte.classList.add("is-probando-field");
-                inMorte.title = "Não aplicável ao Probando - Somente visualização";
-                inMorte.setAttribute("aria-readonly", "true");
-                tdMorte.title = inMorte.title;
-            } else {
-                inMorte.addEventListener("input", (e) => {
-                    p.idadeMorte = e.target.value === "" ? null : parseInt(e.target.value, 10);
-                    this.sincronizarHeredograma();
-                });
-            }
+            inMorte.addEventListener("input", (e) => {
+                p.idadeMorte = e.target.value === "" ? null : parseInt(e.target.value, 10);
+                this.sincronizarHeredograma();
+            });
             tdMorte.appendChild(inMorte);
 
-            // 10. Diagnósticos com idade
+            // 10. Exames e Diagnósticos com idade (Dinâmico e responsivo)
             const tdDiags = document.createElement("td");
             tdDiags.className = "col-diags";
             const btnDiags = document.createElement("button");
             btnDiags.type = "button";
 
-            if (isProbando) {
-                btnDiags.className = `btn-diags-trigger is-probando-diags ${(p.diags && p.diags.length > 0) ? 'has-diags' : ''}`;
-                btnDiags.title = "Diagnósticos do Probando gerenciados na Aba 3 (História Pessoal). Clique para editar.";
-                tdDiags.title = btnDiags.title;
+            const diags = p.diags || [];
+            const exGen = p.exameGenetico || { status: "nao_realizado", gene: "", variante: "" };
+            const temExameReal = Boolean(exGen && exGen.status && exGen.status !== "nao_realizado" && exGen.status !== "sem_teste");
+            const temTumorReal = diags.some(d => !d.isStatus && d.tumor !== "Sem histórico" && d.tumor !== "Histórico desconhecido" && String(d.codigo || d.code || "").toUpperCase() !== "SEM_HIST" && String(d.codigo || d.code || "").toUpperCase() !== "HIST_DESC");
+            const isSemHist = !temTumorReal && diags.some(d => d.tumor === "Sem histórico" || d.code === "SEM_HIST" || d.codigo === "SEM_HIST");
+            const isHistDesc = !temTumorReal && diags.some(d => d.tumor === "Histórico desconhecido" || d.code === "HIST_DESC" || d.codigo === "HIST_DESC");
 
-                if (p.diags && p.diags.length > 0) {
-                    const resumo = p.diags.map(d => {
-                        const tumorLabel = (this.isDiagnosticoOutro(d.tumor) && d.outro)
-                            ? `Outros: ${d.outro}`
-                            : d.tumor;
-                        const idadeStr = (d.idade !== null && d.idade !== undefined && d.idade !== "") ? ` (${d.idade}a)` : "";
-                        return `${escapeHTML(tumorLabel)}${idadeStr}`;
-                    }).join(', ');
-                    btnDiags.innerHTML = `<span class="diag-bullet"></span><span class="diag-text">${resumo}</span> <span class="badge-link-aba3">Editar na Aba 3 ↗</span>`;
-                } else {
-                    btnDiags.innerHTML = `<span class="diag-text" style="color:var(--text-muted); font-size:12px;">Sem neoplasias relatadas</span> <span class="badge-link-aba3" style="font-size:11px; margin-left:4px; opacity:0.85;">+ Aba 3 ↗</span>`;
-                }
-
-                btnDiags.addEventListener("click", () => {
-                    if (window.FormularioClinico && typeof window.FormularioClinico.trocarAba === "function") {
-                        window.FormularioClinico.trocarAba("tab-historia-pessoal");
-                        const container = document.getElementById("container-tumores-probando") || document.getElementById("field-primario-1");
-                        if (container) {
-                            container.scrollIntoView({ behavior: "smooth", block: "center" });
-                        }
-                    }
-                });
-            } else {
-                const diags = Array.isArray(p.diags) ? p.diags : [];
-                const cancerDiags = diags.filter(d => !this.isHistoricoDesconhecido(d.tumor) && !this.isHistoricoDesconhecido(d.codigo) && !this.isSemHistorico(d.tumor) && !this.isSemHistorico(d.codigo));
-                const isDesc = diags.some(d => this.isHistoricoDesconhecido(d.tumor) || this.isHistoricoDesconhecido(d.codigo)) || (cancerDiags.length === 0 && String(p.history_code) === '0');
-                const isSem = diags.some(d => this.isSemHistorico(d.tumor) || this.isSemHistorico(d.codigo)) || (cancerDiags.length === 0 && String(p.history_code) === '1');
-
-                if (cancerDiags.length > 0) {
-                    const resumo = cancerDiags.map(d => {
-                        const tumorLabel = (this.isDiagnosticoOutro(d.tumor) && d.outro)
-                            ? `Outros: ${d.outro}`
-                            : d.tumor;
-                        const idadeStr = (d.idade !== null && d.idade !== undefined && d.idade !== "") ? ` (${d.idade}a)` : "";
-                        return `${tumorLabel}${idadeStr}`;
-                    }).join(', ');
-                    btnDiags.className = "btn-diags-trigger has-diags";
-                    btnDiags.innerHTML = `<span class="diag-bullet"></span><span class="diag-text">${escapeHTML(resumo)}</span>`;
-                } else if (isDesc) {
-                    btnDiags.className = "btn-diags-trigger is-diag-unknown";
-                    btnDiags.innerHTML = `<span class="diag-bullet"></span><span class="diag-text">Histórico desconhecido</span>`;
-                } else if (isSem) {
-                    btnDiags.className = "btn-diags-trigger is-diag-none";
-                    btnDiags.innerHTML = `<span class="diag-bullet"></span><span class="diag-text">Sem histórico</span>`;
-                } else {
-                    btnDiags.className = "btn-diags-trigger";
-                    btnDiags.innerHTML = `<span style="opacity:0.6;">+ Adicionar</span>`;
-                }
-                btnDiags.addEventListener("click", () => this.abrirModalDiagnosticos(index));
+            let classeEstado = "";
+            if (temTumorReal) {
+                classeEstado = "has-diags is-cancer";
+            } else if (isSemHist) {
+                classeEstado = "is-sem-hist";
+            } else if (isHistDesc) {
+                classeEstado = "is-hist-desc";
             }
+            if (temExameReal) {
+                classeEstado += ` has-exame-gen is-gen-${exGen.status}`;
+            }
+
+            btnDiags.className = `btn-diags-trigger ${classeEstado}`.trim();
+
+            let badgeGenHtml = "";
+            let tituloGen = "";
+            if (temExameReal) {
+                const geneStr = exGen.gene ? exGen.gene.trim() : "";
+                const varStr = exGen.variante ? ` (${exGen.variante.trim()})` : "";
+                if (exGen.status === "positivo") {
+                    badgeGenHtml = `<span class="pill-exame-gen pill-gen-positivo" title="Variante Patogênica (+)">+ ${escapeHTML(geneStr || "Mut.")}</span>`;
+                    tituloGen = `Exame Genético: Positivo (+ ${geneStr}${varStr})`;
+                } else if (exGen.status === "negativo") {
+                    badgeGenHtml = `<span class="pill-exame-gen pill-gen-negativo" title="Não Carreador (-)">- ${escapeHTML(geneStr || "Normal")}</span>`;
+                    tituloGen = `Exame Genético: Negativo (- ${geneStr}${varStr})`;
+                } else if (exGen.status === "vus") {
+                    badgeGenHtml = `<span class="pill-exame-gen pill-gen-vus" title="Variante de Significado Incerto (VUS)">VUS ${escapeHTML(geneStr)}</span>`;
+                    tituloGen = `Exame Genético: VUS (${geneStr}${varStr})`;
+                }
+            }
+
+            if (diags.length > 0 || temExameReal) {
+                const resumo = diags.map(d => {
+                    let nome = d.tumor || "";
+                    const txtOutro = (d.outroTexto || d.outro || "").trim();
+                    if ((d.tumor === "Outro" || d.tumor === "Outro câncer") && txtOutro) {
+                        nome = txtOutro;
+                    }
+                    return `${nome}${d.idade ? ' (' + d.idade + 'a)' : ''}`;
+                }).join(', ');
+
+                const tituloTooltip = diags.map(d => {
+                    let nome = d.tumor || "";
+                    const txtOutro = (d.outroTexto || d.outro || "").trim();
+                    if ((d.tumor === "Outro" || d.tumor === "Outro câncer") && txtOutro) {
+                        nome = `Outro (${txtOutro})`;
+                    }
+                    return `${nome}${d.idade ? ' (' + d.idade + 'a)' : ''}`;
+                }).join(', ');
+
+                const tooltipCompleto = [tituloGen, tituloTooltip ? `Diagnósticos: ${tituloTooltip}` : ""].filter(Boolean).join(" | ");
+
+                const bulletHtml = diags.length > 0 ? `<span class="diag-bullet"></span>` : "";
+                const textHtml = diags.length > 0 ? `<span class="diag-text">${escapeHTML(resumo)}</span>` : `<span class="diag-text" style="opacity:0.75;">+ Adicionar Diagnósticos</span>`;
+
+                btnDiags.innerHTML = `${badgeGenHtml}${bulletHtml}${textHtml}`;
+                btnDiags.title = tooltipCompleto || "Clique para editar exames e diagnósticos";
+            } else {
+                btnDiags.innerHTML = `<span class="diag-text" style="opacity:0.75;">+ Exames e Diagnósticos</span>`;
+                btnDiags.title = "Clique para adicionar exames e diagnósticos";
+            }
+            btnDiags.addEventListener("click", () => this.abrirModalDiagnosticos(index));
             tdDiags.appendChild(btnDiags);
 
             // 11. Ações (Duplicar e Excluir Linha)
@@ -1963,7 +2348,7 @@ const TabelaParentes = {
     aplicarDeducaoPorParentesco: function(index, parentescoLabel, inCodA, inCodB, inCodC, selSexo, itemObj = null) {
         const p = this.parentes[index];
         if (!p) return;
-        if ((p.codA || "").toUpperCase().trim() === "A1" && (parseInt(p.codB, 10) || 0) === 0 && (parseInt(p.codC, 10) || 0) === 0) return;
+        if (this.config && this.config.travarProbando && this._isProbando(p)) return;
 
         p.parentesco = parentescoLabel;
 
@@ -1976,8 +2361,13 @@ const TabelaParentes = {
 
         if (matchSpouse) {
             p.codA = matchSpouse.codA;
-            p.codB = 0;
-            p.codC = 0;
+            p.codB = (matchSpouse.codB !== undefined && matchSpouse.codB !== null) ? matchSpouse.codB : (parseInt(p.codB, 10) || 0);
+            p.codC = (matchSpouse.codC !== undefined && matchSpouse.codC !== null) ? matchSpouse.codC : (parseInt(p.codC, 10) || 0);
+            const bNum = parseInt(p.codB, 10) || 0;
+            const cNum = parseInt(p.codC, 10) || 0;
+            const tronco = matchSpouse.parceiro ? matchSpouse.parceiro.split('.')[0] : 'A1';
+            p.parceiro = cNum > 0 ? `${tronco}.${bNum}.${cNum}` : (bNum > 0 ? `${tronco}.${bNum}` : tronco);
+            p.isConjuge = true;
             if (matchSpouse.sexo && matchSpouse.sexo !== "I") {
                 p.sexo = matchSpouse.sexo;
                 if (selSexo) selSexo.value = matchSpouse.sexo;
@@ -1988,8 +2378,8 @@ const TabelaParentes = {
                 inCodA.classList.add("is-valid");
                 inCodA.title = `Código Válido: ${p.codA}`;
             }
-            if (inCodB) inCodB.value = "0";
-            if (inCodC) inCodC.value = "0";
+            if (inCodB) inCodB.value = String(p.codB);
+            if (inCodC) inCodC.value = String(p.codC);
             this.verificarDuplicidades();
             this.sincronizarHeredograma();
             return;
@@ -2069,6 +2459,24 @@ const TabelaParentes = {
                 ehCompativel = true;
             } else if (cat === "meio_sobrinho_mat" && valA.valido && valA.ramo === "C" && valA.numero === 1 && b > 0 && c > 0) {
                 ehCompativel = true;
+            } else if (cat === "conjuge_neto" && valA.valido && valA.isConjuge && valA.ramo === "A" && valA.numero === 1 && b > 0 && c > 0) {
+                ehCompativel = true;
+            } else if (cat === "conjuge_sobrinho" && valA.valido && valA.isConjuge && valA.ramo === "A" && valA.numero >= 2 && b > 0 && c === 0) {
+                ehCompativel = true;
+            } else if (cat === "conjuge_sobrinho_neto" && valA.valido && valA.isConjuge && valA.ramo === "A" && valA.numero >= 2 && b > 0 && c > 0) {
+                ehCompativel = true;
+            } else if (cat === "conjuge_primo_pat" && valA.valido && valA.isConjuge && valA.ramo === "B" && valA.numero >= 2 && b > 0 && c === 0) {
+                ehCompativel = true;
+            } else if (cat === "conjuge_primo_mat" && valA.valido && valA.isConjuge && valA.ramo === "C" && valA.numero >= 2 && b > 0 && c === 0) {
+                ehCompativel = true;
+            } else if (cat === "conjuge_avo_pat" && valA.valido && valA.isConjuge && valA.ramo === "D" && valA.numero === 1 && b === 0 && c === 0) {
+                ehCompativel = true;
+            } else if (cat === "conjuge_avoa_pat" && valA.valido && valA.isConjuge && valA.ramo === "E" && valA.numero === 1 && b === 0 && c === 0) {
+                ehCompativel = true;
+            } else if (cat === "conjuge_avo_mat" && valA.valido && valA.isConjuge && valA.ramo === "F" && valA.numero === 1 && b === 0 && c === 0) {
+                ehCompativel = true;
+            } else if (cat === "conjuge_avoa_mat" && valA.valido && valA.isConjuge && valA.ramo === "G" && valA.numero === 1 && b === 0 && c === 0) {
+                ehCompativel = true;
             }
 
             if (ehCompativel) {
@@ -2145,10 +2553,20 @@ const TabelaParentes = {
             p.codB = proximoLivre(usados, 1);
             p.codC = 0;
         } else if (cat === "sobrinho_neto") {
-            p.codA = "A2";
-            p.codB = 1;
+            const irmao = this.parentes.find(item => {
+                const v = validarCodigoCodA(item.codA);
+                return v.valido && v.ramo === "A" && v.numero >= 2 && !v.isConjuge && (parseInt(item.codB, 10) || 0) === 0;
+            });
+            const codAIrmao = irmao ? irmao.codA : "A2";
+            const sobrinho = this.parentes.find(item => {
+                return item.codA === codAIrmao && (parseInt(item.codB, 10) || 0) >= 1 && (String(item.codC || "").trim() === "" || String(item.codC || "").trim() === "0");
+            });
+            const bSob = sobrinho ? parseInt(sobrinho.codB, 10) : 1;
+
+            p.codA = codAIrmao;
+            p.codB = bSob;
             const usados = this.parentes
-                .filter((item, idx) => idx !== index && item.codA === "A2" && (parseInt(item.codB, 10) || 0) === 1)
+                .filter((item, idx) => idx !== index && item.codA === codAIrmao && (parseInt(item.codB, 10) || 0) === bSob)
                 .map(item => parseInt(item.codC, 10) || 0)
                 .filter(n => n > 0);
             p.codC = proximoLivre(usados, 1);
@@ -2354,11 +2772,102 @@ const TabelaParentes = {
             if (probando && probando.sexo) {
                 p.sexo = probando.sexo === "F" ? "M" : "F";
             }
+        } else if (cat === "conjuge_neto") {
+            const netoNode = this.parentes.find(item => item.codA === "A1" && (parseInt(item.codB, 10) || 0) >= 1 && (parseInt(item.codC, 10) || 0) >= 1);
+            p.codA = "Z1.A1";
+            p.codB = netoNode ? parseInt(netoNode.codB, 10) : 1;
+            p.codC = netoNode ? parseInt(netoNode.codC, 10) : 1;
+            p.isConjuge = true;
+            p.parceiro = `A1.${p.codB}.${p.codC}`;
+            if (netoNode && netoNode.sexo) {
+                p.sexo = netoNode.sexo === "F" ? "M" : "F";
+            }
+        } else if (cat === "conjuge_sobrinho") {
+            const sobNode = this.parentes.find(item => item.codA && item.codA.startsWith("A") && item.codA !== "A1" && (parseInt(item.codB, 10) || 0) >= 1 && (String(item.codC || "").trim() === "" || String(item.codC || "").trim() === "0"));
+            const codTronco = sobNode ? sobNode.codA : "A2";
+            p.codA = `Z1.${codTronco}`;
+            p.codB = sobNode ? parseInt(sobNode.codB, 10) : 1;
+            p.codC = 0;
+            p.isConjuge = true;
+            p.parceiro = `${codTronco}.${p.codB}`;
+            if (sobNode && sobNode.sexo) {
+                p.sexo = sobNode.sexo === "F" ? "M" : "F";
+            }
+        } else if (cat === "conjuge_sobrinho_neto") {
+            const snNode = this.parentes.find(item => item.codA && item.codA.startsWith("A") && item.codA !== "A1" && (parseInt(item.codB, 10) || 0) >= 1 && (parseInt(item.codC, 10) || 0) >= 1);
+            const codTronco = snNode ? snNode.codA : "A2";
+            const bSN = snNode ? parseInt(snNode.codB, 10) : 1;
+            const cSN = snNode ? parseInt(snNode.codC, 10) : 1;
+            p.codA = `Z1.${codTronco}`;
+            p.codB = bSN;
+            p.codC = cSN;
+            p.isConjuge = true;
+            p.parceiro = `${codTronco}.${bSN}.${cSN}`;
+            if (snNode && snNode.sexo) {
+                p.sexo = snNode.sexo === "F" ? "M" : "F";
+            }
+        } else if (cat === "conjuge_primo_pat") {
+            const primoNode = this.parentes.find(item => item.codA && item.codA.startsWith("B") && item.codA !== "B1" && (parseInt(item.codB, 10) || 0) >= 1);
+            const codTronco = primoNode ? primoNode.codA : "B2";
+            p.codA = `Z1.${codTronco}`;
+            p.codB = primoNode ? parseInt(primoNode.codB, 10) : 1;
+            p.codC = 0;
+            p.isConjuge = true;
+            p.parceiro = `${codTronco}.${p.codB}`;
+            if (primoNode && primoNode.sexo) {
+                p.sexo = primoNode.sexo === "F" ? "M" : "F";
+            }
+        } else if (cat === "conjuge_primo_mat") {
+            const primoNode = this.parentes.find(item => item.codA && item.codA.startsWith("C") && item.codA !== "C1" && (parseInt(item.codB, 10) || 0) >= 1);
+            const codTronco = primoNode ? primoNode.codA : "C2";
+            p.codA = `Z1.${codTronco}`;
+            p.codB = primoNode ? parseInt(primoNode.codB, 10) : 1;
+            p.codC = 0;
+            p.isConjuge = true;
+            p.parceiro = `${codTronco}.${p.codB}`;
+            if (primoNode && primoNode.sexo) {
+                p.sexo = primoNode.sexo === "F" ? "M" : "F";
+            }
+        } else if (cat === "conjuge_avo_pat") {
+            p.codA = "Z1.D1";
+            p.codB = 0;
+            p.codC = 0;
+            p.isConjuge = true;
+            p.parceiro = "D1";
+            p.sexo = "F";
+        } else if (cat === "conjuge_avoa_pat") {
+            p.codA = "Z1.E1";
+            p.codB = 0;
+            p.codC = 0;
+            p.isConjuge = true;
+            p.parceiro = "E1";
+            p.sexo = "M";
+        } else if (cat === "conjuge_avo_mat") {
+            p.codA = "Z1.F1";
+            p.codB = 0;
+            p.codC = 0;
+            p.isConjuge = true;
+            p.parceiro = "F1";
+            p.sexo = "F";
+        } else if (cat === "conjuge_avoa_mat") {
+            p.codA = "Z1.G1";
+            p.codB = 0;
+            p.codC = 0;
+            p.isConjuge = true;
+            p.parceiro = "G1";
+            p.sexo = "M";
         } else if (matchDict) {
             p.codA = matchDict.codA;
             p.codB = matchDict.codB;
             p.codC = matchDict.codC;
             if (matchDict.sexo) p.sexo = matchDict.sexo;
+            if (matchDict.codA && matchDict.codA.startsWith("Z")) {
+                p.isConjuge = true;
+                const v = validarCodigoCodA(p.codA);
+                const tronco = v.valido ? v.parceiro.split('.')[0] : p.codA.replace(/^Z\d*\.?/, '');
+                const strC = String(p.codC !== null && p.codC !== undefined ? p.codC : "0").trim();
+                p.parceiro = (strC !== "" && strC !== "0") ? `${tronco}.${p.codB}.${strC}` : (p.codB > 0 ? `${tronco}.${p.codB}` : tronco);
+            }
         }
 
         if (inCodA) {
@@ -2373,15 +2882,27 @@ const TabelaParentes = {
     aplicarDeducaoPorCodigo: function(index, inCodA, inParentesco, selSexo) {
         const p = this.parentes[index];
         if (!p) return;
-        if ((p.codA || "").toUpperCase().trim() === "A1" && (parseInt(p.codB, 10) || 0) === 0 && (parseInt(p.codC, 10) || 0) === 0) return;
+        if (this.config && this.config.travarProbando && this._isProbando(p)) return;
+
+        const val = validarCodigoCodA(p.codA);
+        if (val.valido && val.isConjuge) {
+            const bVal = (p.codB !== "" && p.codB !== null && p.codB !== undefined) ? parseInt(p.codB, 10) : (val.codB || 0);
+            const strC = (p.codC !== "" && p.codC !== null && p.codC !== undefined) ? String(p.codC).trim() : (val.codC ? String(val.codC).trim() : "0");
+            const cVal = strC.includes(".") ? strC : (parseInt(strC, 10) || 0);
+            p.codB = bVal;
+            p.codC = cVal;
+            p.isConjuge = true;
+            const tronco = val.parceiro.split('.')[0];
+            p.parceiro = (strC !== "" && strC !== "0") ? `${tronco}.${bVal}.${strC}` : (bVal > 0 ? `${tronco}.${bVal}` : tronco);
+        }
 
         // Sugestão de sexo APENAS se estiver vazio
         if (!p.sexo || p.sexo === "") {
-            const val = validarCodigoCodA(p.codA);
             if (val.valido) {
                 const b = parseInt(p.codB, 10) || 0;
                 if (val.isConjuge) {
-                    const parceiroNode = this.parentes.find(item => item.codA === val.parceiro && (parseInt(item.codB, 10) || 0) === 0);
+                    const tronco = val.parceiro.split('.')[0];
+                    const parceiroNode = this.parentes.find(item => item.codA === tronco && (parseInt(item.codB, 10) || 0) === b);
                     if (parceiroNode && parceiroNode.sexo) {
                         p.sexo = parceiroNode.sexo === "F" ? "M" : "F";
                         if (selSexo) selSexo.value = p.sexo;
@@ -2406,82 +2927,10 @@ const TabelaParentes = {
     },
 
     /**
-     * Adicionar Árvore Nuclear Padrão (Pais e 4 Avós) em 1 Clique:
-     * - Pai (B1, M, 1º grau)
-     * - Mãe (C1, F, 1º grau)
-     * - Avô Paterno (D1, M, 2º grau)
-     * - Avó Paterna (E1, F, 2º grau)
-     * - Avô Materno (F1, M, 2º grau)
-     * - Avó Materna (G1, F, 2º grau)
-     * Não duplica familiares que já foram inseridos na tabela.
-     */
-    adicionarArvoreNuclear: function() {
-        if (!Array.isArray(this.parentes)) {
-            this.parentes = [];
-        }
-
-        const nuclearPadrao = [
-            { codA: "B1", codB: 0, codC: 0, parentesco: "Pai", sexo: "M", estadoVital: "Vivo" },
-            { codA: "C1", codB: 0, codC: 0, parentesco: "Mãe", sexo: "F", estadoVital: "Vivo" },
-            { codA: "D1", codB: 0, codC: 0, parentesco: "Avô Paterno", sexo: "M", estadoVital: "Vivo" },
-            { codA: "E1", codB: 0, codC: 0, parentesco: "Avó Paterna", sexo: "F", estadoVital: "Vivo" },
-            { codA: "F1", codB: 0, codC: 0, parentesco: "Avô Materno", sexo: "M", estadoVital: "Vivo" },
-            { codA: "G1", codB: 0, codC: 0, parentesco: "Avó Materna", sexo: "F", estadoVital: "Vivo" }
-        ];
-
-        let adicionados = 0;
-        nuclearPadrao.forEach(n => {
-            const existe = this.parentes.some(p => {
-                const codMatch = (p.codA || "").trim().toUpperCase() === n.codA;
-                const parentescoMatch = (p.parentesco || "").trim().toLowerCase() === n.parentesco.toLowerCase();
-                return codMatch || parentescoMatch;
-            });
-
-            if (!existe) {
-                this.parentes.push({
-                    codA: n.codA,
-                    codB: n.codB,
-                    codC: n.codC,
-                    parentesco: n.parentesco,
-                    sexo: n.sexo,
-                    idade: null,
-                    anoNasc: null,
-                    estadoVital: n.estadoVital,
-                    idadeMorte: null,
-                    history_code: "1",
-                    diags: [{
-                        codigo: "SEM_HIST",
-                        tumor: "Sem histórico",
-                        idade: null,
-                        outro: ""
-                    }]
-                });
-                adicionados++;
-            }
-        });
-
-        if (adicionados > 0) {
-            this.renderizarTabela();
-            this.sincronizarHeredograma();
-            if (window.FormularioClinico && typeof FormularioClinico.mostrarToast === 'function') {
-                FormularioClinico.mostrarToast(`✓ ${adicionados} familiar(es) da árvore nuclear adicionados!`);
-            }
-        } else {
-            if (window.FormularioClinico && typeof FormularioClinico.mostrarToast === 'function') {
-                FormularioClinico.mostrarToast('ℹ Todos os 6 familiares da árvore nuclear já constam na tabela.');
-            }
-        }
-    },
-
-    /**
      * Adicionar Novo Parente:
      * Todos os campos vêm vazios/null, exceto Estado Vital que vem como "Vivo"
      */
     adicionarParente: function() {
-        if (!Array.isArray(this.parentes)) {
-            this.parentes = [];
-        }
-
         const novo = {
             codA: "",
             codB: "",
@@ -2492,13 +2941,8 @@ const TabelaParentes = {
             anoNasc: null,
             estadoVital: "Vivo",
             idadeMorte: null,
-            history_code: "1",
-            diags: [{
-                codigo: "SEM_HIST",
-                tumor: "Sem histórico",
-                idade: null,
-                outro: ""
-            }]
+            diags: [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }],
+            exameGenetico: { status: "nao_realizado", gene: "", variante: "" }
         };
 
         this.parentes.push(novo);
@@ -2507,19 +2951,6 @@ const TabelaParentes = {
 
         const wrapper = document.querySelector(".table-wrapper");
         if (wrapper) wrapper.scrollTop = wrapper.scrollHeight;
-
-        // Foca automaticamente no campo codA do novo parente adicionado para digitação imediata
-        setTimeout(() => {
-            const tbody = document.getElementById("tbody-parentes");
-            if (tbody) {
-                const rows = tbody.querySelectorAll("tr");
-                if (rows.length > 0) {
-                    const lastRow = rows[rows.length - 1];
-                    const firstInput = lastRow.querySelector("input.table-input-code");
-                    if (firstInput) firstInput.focus();
-                }
-            }
-        }, 50);
     },
 
     /**
@@ -2548,7 +2979,8 @@ const TabelaParentes = {
             ),
             diags: Array.isArray(p.diags) ? JSON.parse(JSON.stringify(p.diags)) : (
                 Array.isArray(p.diagnosticos) ? JSON.parse(JSON.stringify(p.diagnosticos)) : []
-            )
+            ),
+            exameGenetico: p.exameGenetico ? JSON.parse(JSON.stringify(p.exameGenetico)) : { status: "nao_realizado", gene: "", variante: "" }
         };
 
         const val = validarCodigoCodA(p.codA);
@@ -2684,7 +3116,7 @@ const TabelaParentes = {
     removerParente: function(index) {
         const p = this.parentes[index];
         if (p.codA === "A1" && (parseInt(p.codB, 10) || 0) === 0 && (parseInt(p.codC, 10) || 0) === 0) {
-            alert("O Probando (A1) é o caso índice de referência obrigatório e não pode ser excluído.");
+            alert("O Probando (A1) é o nó de referência obrigatório do heredograma e não pode ser excluído.");
             return;
         }
 
@@ -2744,9 +3176,10 @@ const TabelaParentes = {
             });
         }
 
-        // 4. Compactação de descendência de codC (onde c > cRemovido para o mesmo codA e codB)
-        if (cRemovido > 0) {
+        // 4. Compactação de descendência de codC (onde c > cRemovido para o mesmo codA e codB em netos simples)
+        if (cRemovido > 0 && !String(p.codC).includes(".")) {
             this.parentes.forEach(item => {
+                if (String(item.codC).includes(".")) return;
                 const ic = parseInt(item.codC, 10) || 0;
                 const ib = parseInt(item.codB, 10) || 0;
                 if ((item.codA || "").trim().toUpperCase() === codARemovido.trim().toUpperCase() && ib === bRemovido && ic > cRemovido) {
@@ -2761,55 +3194,52 @@ const TabelaParentes = {
     },
 
     abrirModalDiagnosticos: function(index) {
-        const p = this.parentes[index];
-        if (p && (p.codA || "").toUpperCase().trim() === "A1" && (parseInt(p.codB, 10) || 0) === 0 && (parseInt(p.codC, 10) || 0) === 0) {
-            if (window.FormularioClinico && typeof window.FormularioClinico.trocarAba === "function") {
-                window.FormularioClinico.trocarAba("tab-historia-pessoal");
-                const container = document.getElementById("container-tumores-probando") || document.getElementById("field-primario-1");
-                if (container) {
-                    container.scrollIntoView({ behavior: "smooth", block: "center" });
-                }
-            }
-            return;
-        }
-
         this.parenteEditandoIndex = index;
+        const p = this.parentes[index];
         const modal = document.getElementById("modal-diagnosticos");
-        const modalTitle = document.getElementById("modal-diagnosticos-title") || document.getElementById("modal-diagnosticos-titulo");
-        const modalDesc = document.getElementById("modal-diagnosticos-desc");
-
-        const sexoParente = (p.sexo || "").toUpperCase().trim();
-        const sexoRotulo = sexoParente === "F" ? "Feminino" : (sexoParente === "M" ? "Masculino" : "Sexo Indeterminado");
+        const modalTitle = document.getElementById("modal-diagnosticos-title");
+        const diagsDesc = document.getElementById("modal-diags-desc-text");
 
         if (modalTitle) {
             const rotulo = p.parentesco || p.codA || "Familiar";
-            modalTitle.textContent = `Diagnósticos Oncológicos • ${rotulo} (${sexoRotulo})`;
+            const sexoRotulo = p.sexo === "M" ? "Masculino" : (p.sexo === "F" ? "Feminino" : "Indet.");
+            modalTitle.textContent = `Exames e Diagnósticos • ${rotulo} (${sexoRotulo})`;
+        }
+        if (diagsDesc) {
+            const sexoRotulo = p.sexo === "M" ? "masculino" : "feminino";
+            diagsDesc.textContent = `Catálogo oficial do REDCap para familiares do sexo ${sexoRotulo}:`;
         }
 
-        if (modalDesc) {
-            if (sexoParente === "F") {
-                modalDesc.textContent = "Catálogo oficial do REDCap para familiares do sexo feminino:";
-            } else if (sexoParente === "M") {
-                modalDesc.textContent = "Catálogo oficial do REDCap para familiares do sexo masculino:";
-            } else {
-                modalDesc.textContent = "Catálogo oficial do REDCap para familiares (defina o sexo na tabela para filtrar especificamente):";
-            }
-        }
+        // 1. Inicializar Campos do Exame Genético
+        const selStatus = document.getElementById("modal-gen-status");
+        const inGene = document.getElementById("modal-gen-gene");
+        const inVariante = document.getElementById("modal-gen-variante");
+        const exGen = p.exameGenetico || { status: "nao_realizado", gene: "", variante: "" };
 
+        if (selStatus) {
+            selStatus.value = (exGen.status && exGen.status !== "sem_teste") ? exGen.status : "nao_realizado";
+        }
+        if (inGene) {
+            inGene.value = exGen.gene || "";
+        }
+        if (inVariante) {
+            inVariante.value = exGen.variante || "";
+        }
+        this.atualizarReatividadeExameGenetico();
+
+        // 2. Inicializar Lista de Tumores
         const listContainer = document.getElementById("modal-tumores-list");
         if (listContainer) {
             listContainer.innerHTML = "";
             const diags = p.diags || [];
             if (diags.length === 0) {
-                if (String(p.history_code) === '0') {
-                    this.adicionarLinhaTumorModal("Histórico desconhecido", "", "", "HIST_DESC");
-                } else if (String(p.history_code) === '1') {
-                    this.adicionarLinhaTumorModal("Sem histórico", "", "", "SEM_HIST");
-                } else {
-                    this.adicionarLinhaTumorModal("Sem histórico", "", "", "SEM_HIST");
-                }
+                this.adicionarLinhaTumorModal("Sem histórico", "", "");
             } else {
-                diags.forEach(d => this.adicionarLinhaTumorModal(d.tumor, d.idade, d.outro, d.codigo));
+                diags.forEach(d => {
+                    const isOutroGenerico = /^(?:outro|outros|outro c[aâ]ncer)$/i.test((d.tumor || "").trim());
+                    const outroExib = isOutroGenerico ? (d.outroTexto || d.outro || "") : (d.outroTexto || "");
+                    this.adicionarLinhaTumorModal(d.tumor, d.idade, outroExib);
+                });
             }
         }
 
@@ -2819,354 +3249,317 @@ const TabelaParentes = {
     fecharModalDiagnosticos: function() {
         const modal = document.getElementById("modal-diagnosticos");
         if (modal) modal.classList.remove("active");
+        if (typeof DiagnosticoCombobox !== "undefined" && DiagnosticoCombobox.fechar) {
+            DiagnosticoCombobox.fechar();
+        }
         this.parenteEditandoIndex = null;
     },
 
-    /**
-     * Catálogo oficial REDCap de apresentações oncológicas para familiares do sexo feminino
-     */
-    LISTA_TUMORES_REDCAP_FEMININO: [
-        { code: "HIST_DESC", label: "Histórico desconhecido", en: "Don't know", isStatus: true, historyCode: "0" },
-        { code: "SEM_HIST",  label: "Sem histórico",           en: "None listed", isStatus: true, historyCode: "1" },
-        { code: "0", label: "Câncer de Endométrio", en: "Endometrial cancer" },
-        { code: "1", label: "Câncer de Pulmão", en: "Lung cancer" },
-        { code: "2", label: "Melanoma", en: "Melanoma" },
-        { code: "4", label: "Câncer de Rim", en: "Kidney cancer" },
-        { code: "5", label: "Câncer de Mama", en: "Breast cancer" },
-        { code: "6", label: "Câncer de Ovário", en: "Ovarian cancer" },
-        { code: "7", label: "Câncer de Cólon", en: "Colon cancer" },
-        { code: "8", label: "Câncer de Pâncreas", en: "Pancreatic cancer" },
-        { code: "9", label: "Linfoma ou Leucemia", en: "Lymphoma or leukemia" },
-        { code: "10", label: "Outro câncer", en: "Other cancer" },
-        { code: "11", label: "Diagnóstico de Síndrome de Cowden", en: "Cowden Syndrome Diagnosis" },
-        { code: "12", label: "Diagnóstico de Síndrome de Bannayan-Riley-Ruvalcaba", en: "Bannayan-Riley-Ruvalcaba Syndrome Diagnosis" },
-        { code: "13", label: "Câncer Epitelial de Peritônio/Tuba Uterina Confirmado", en: "Epithelial Peritoneal/Fallopian Tube Cancer Confirmed" },
-        { code: "14", label: "Osteossarcoma", en: "Osteosarcoma" },
-        { code: "15", label: "Sarcoma de Partes Moles", en: "Soft Tissue Sarcoma" },
-        { code: "16", label: "Tumor de SNC (Sistema Nervoso Central)", en: "CNS Tumor" },
-        { code: "17", label: "Carcinoma Adrenocortical", en: "Adrenocortical Carcinoma" },
-        { code: "18", label: "Câncer Gástrico", en: "Gastric Cancer" },
-        { code: "19", label: "Diagnóstico de Síndrome de Polipose Juvenil", en: "Juvenile Polyposis Syndrome Diagnosis" },
-        { code: "20", label: "Diagnóstico de Síndrome de Peutz-Jeghers", en: "Peutz-Jeghers Syndrome Diagnosis" },
-        { code: "21", label: "Diagnóstico de Síndrome de von Hippel-Lindau (VHL)", en: "VHL Syndrome Diagnosis" },
-        { code: "22", label: "Câncer de Intestino Delgado", en: "Small Bowel Cancer" },
-        { code: "23", label: "Carcinoma Urotelial", en: "Urothelial Carcinoma" },
-        { code: "24", label: "Carcinoma / Adenoma Sebáceo", en: "Sebaceous Carcinoma/Adenoma" },
-        { code: "25", label: "Câncer de Vias Biliares", en: "Biliary Tract Cancer" },
-        { code: "26", label: "Queratoacantoma", en: "Keratocanthoma" }
-    ],
-
-    /**
-     * Catálogo oficial REDCap de apresentações oncológicas para familiares do sexo masculino
-     */
-    LISTA_TUMORES_REDCAP_MASCULINO: [
-        { code: "HIST_DESC", label: "Histórico desconhecido", en: "Don't know", isStatus: true, historyCode: "0" },
-        { code: "SEM_HIST",  label: "Sem histórico",           en: "None listed", isStatus: true, historyCode: "1" },
-        { code: "1", label: "Câncer de Pulmão", en: "Lung cancer" },
-        { code: "2", label: "Melanoma", en: "Melanoma" },
-        { code: "4", label: "Câncer de Rim", en: "Kidney cancer" },
-        { code: "5", label: "Câncer de Mama", en: "Breast cancer" },
-        { code: "6", label: "Câncer de Próstata", en: "Prostate cancer" },
-        { code: "7", label: "Câncer de Cólon", en: "Colon cancer" },
-        { code: "8", label: "Câncer de Pâncreas", en: "Pancreatic cancer" },
-        { code: "9", label: "Linfoma ou Leucemia", en: "Lymphoma or leukemia" },
-        { code: "10", label: "Outro câncer", en: "Other cancer" },
-        { code: "11", label: "Diagnóstico de Síndrome de Cowden", en: "Cowden Syndrome Diagnosis" },
-        { code: "12", label: "Diagnóstico de Síndrome de Bannayan-Riley-Ruvalcaba", en: "Bannayan-Riley-Ruvalcaba Syndrome Diagnosis" },
-        { code: "13", label: "Câncer Epitelial de Peritônio/Tuba Uterina Confirmado", en: "Epithelial Peritoneal/Fallopian Tube Cancer Confirmed" },
-        { code: "14", label: "Osteossarcoma", en: "Osteosarcoma" },
-        { code: "15", label: "Sarcoma de Partes Moles", en: "Soft Tissue Sarcoma" },
-        { code: "16", label: "Tumor de SNC (Sistema Nervoso Central)", en: "CNS Tumor" },
-        { code: "17", label: "Carcinoma Adrenocortical", en: "Adrenocortical Carcinoma" },
-        { code: "18", label: "Câncer Gástrico", en: "Gastric Cancer" },
-        { code: "19", label: "Diagnóstico de Síndrome de Polipose Juvenil", en: "Juvenile Polyposis Syndrome Diagnosis" },
-        { code: "20", label: "Diagnóstico de Síndrome de Peutz-Jeghers", en: "Peutz-Jeghers Syndrome Diagnosis" },
-        { code: "21", label: "Diagnóstico de Síndrome de von Hippel-Lindau (VHL)", en: "VHL Syndrome Diagnosis" },
-        { code: "22", label: "Câncer de Intestino Delgado", en: "Small Bowel Cancer" },
-        { code: "23", label: "Carcinoma Urotelial", en: "Urothelial Carcinoma" },
-        { code: "24", label: "Carcinoma / Adenoma Sebáceo", en: "Sebaceous Carcinoma/Adenoma" },
-        { code: "25", label: "Câncer de Vias Biliares", en: "Biliary Tract Cancer" },
-        { code: "26", label: "Queratoacantoma", en: "Keratocanthoma" }
-    ],
-
-    obterListaTumoresParente: function(sexo) {
-        const s = (sexo || "").toUpperCase().trim();
-        if (s === "F") {
-            return this.LISTA_TUMORES_REDCAP_FEMININO;
-        } else if (s === "M") {
-            return this.LISTA_TUMORES_REDCAP_MASCULINO;
-        } else {
-            return [
-                { code: "HIST_DESC", label: "Histórico desconhecido", en: "Don't know", isStatus: true, historyCode: "0" },
-                { code: "SEM_HIST",  label: "Sem histórico",           en: "None listed", isStatus: true, historyCode: "1" },
-                { code: "0", label: "Câncer de Endométrio", en: "Endometrial cancer" },
-                { code: "1", label: "Câncer de Pulmão", en: "Lung cancer" },
-                { code: "2", label: "Melanoma", en: "Melanoma" },
-                { code: "4", label: "Câncer de Rim", en: "Kidney cancer" },
-                { code: "5", label: "Câncer de Mama", en: "Breast cancer" },
-                { code: "6", label: "Câncer de Ovário", en: "Ovarian cancer" },
-                { code: "6", label: "Câncer de Próstata", en: "Prostate cancer" },
-                { code: "7", label: "Câncer de Cólon", en: "Colon cancer" },
-                { code: "8", label: "Câncer de Pâncreas", en: "Pancreatic cancer" },
-                { code: "9", label: "Linfoma ou Leucemia", en: "Lymphoma or leukemia" },
-                { code: "10", label: "Outro câncer", en: "Other cancer" },
-                { code: "11", label: "Diagnóstico de Síndrome de Cowden", en: "Cowden Syndrome Diagnosis" },
-                { code: "12", label: "Diagnóstico de Síndrome de Bannayan-Riley-Ruvalcaba", en: "Bannayan-Riley-Ruvalcaba Syndrome Diagnosis" },
-                { code: "13", label: "Câncer Epitelial de Peritônio/Tuba Uterina Confirmado", en: "Epithelial Peritoneal/Fallopian Tube Cancer Confirmed" },
-                { code: "14", label: "Osteossarcoma", en: "Osteosarcoma" },
-                { code: "15", label: "Sarcoma de Partes Moles", en: "Soft Tissue Sarcoma" },
-                { code: "16", label: "Tumor de SNC (Sistema Nervoso Central)", en: "CNS Tumor" },
-                { code: "17", label: "Carcinoma Adrenocortical", en: "Adrenocortical Carcinoma" },
-                { code: "18", label: "Câncer Gástrico", en: "Gastric Cancer" },
-                { code: "19", label: "Diagnóstico de Síndrome de Polipose Juvenil", en: "Juvenile Polyposis Syndrome Diagnosis" },
-                { code: "20", label: "Diagnóstico de Síndrome de Peutz-Jeghers", en: "Peutz-Jeghers Syndrome Diagnosis" },
-                { code: "21", label: "Diagnóstico de Síndrome de von Hippel-Lindau (VHL)", en: "VHL Syndrome Diagnosis" },
-                { code: "22", label: "Câncer de Intestino Delgado", en: "Small Bowel Cancer" },
-                { code: "23", label: "Carcinoma Urotelial", en: "Urothelial Carcinoma" },
-                { code: "24", label: "Carcinoma / Adenoma Sebáceo", en: "Sebaceous Carcinoma/Adenoma" },
-                { code: "25", label: "Câncer de Vias Biliares", en: "Biliary Tract Cancer" },
-                { code: "26", label: "Queratoacantoma", en: "Keratocanthoma" }
-            ];
-        }
-    },
-
-    isHistoricoDesconhecido: function(val) {
-        if (!val) return false;
-        const s = String(val).trim().toLowerCase();
-        return s === "hist_desc" || s === "0_desc" || s === "histórico desconhecido" || s === "historico desconhecido" || s === "don't know" || s === "dont know" || s === "desconhecido";
-    },
-
-    isSemHistorico: function(val) {
-        if (!val) return false;
-        const s = String(val).trim().toLowerCase();
-        return s === "sem_hist" || s === "1_none" || s === "sem histórico" || s === "sem historico" || s === "none listed" || s === "sem neoplasias relatadas";
-    },
-
-    isStatusDiagnostico: function(val) {
-        return this.isHistoricoDesconhecido(val) || this.isSemHistorico(val);
-    },
-
-    isDiagnosticoOutro: function(val) {
-        if (!val) return false;
-        const raw = String(val).trim();
-        if (raw === "10" || raw === "39") return true;
-        const s = raw.replace(/^\d+,\s*/, "").toLowerCase().trim();
-        return s === "outros" || s === "outro" || s === "outro câncer" || s === "outro cancer" ||
-               s.startsWith("outro ") || s.startsWith("outros ") ||
-               s.startsWith("outro:") || s.startsWith("outros:") ||
-               s.startsWith("outro (") || s.startsWith("outros (");
-    },
-
-    adicionarLinhaTumorModal: function(tumorPadrao = "Câncer de Mama", idadePadrao = "", outroPadrao = "", codigoPadrao = "") {
+    adicionarLinhaTumorModal: function(tumorPadrao = "", idadePadrao = "", outroTextoPadrao = "") {
         const container = document.getElementById("modal-tumores-list");
         if (!container) return;
 
-        const parenteAtual = (this.parenteEditandoIndex !== null && this.parentes[this.parenteEditandoIndex])
-            ? this.parentes[this.parenteEditandoIndex]
-            : null;
-        const sexoParente = parenteAtual ? parenteAtual.sexo : "";
-        const listaOpcoes = this.obterListaTumoresParente(sexoParente);
-
-        let tumorSel = tumorPadrao;
-        let textoOutro = outroPadrao || "";
-        if (!textoOutro && typeof tumorPadrao === "string") {
-            const m1 = tumorPadrao.match(/^outros?:\s*(.+)$/i);
-            const m2 = tumorPadrao.match(/^outros?\s*\((.+)\)$/i);
-            const m3 = tumorPadrao.match(/^outro câncer:\s*(.+)$/i);
-            const m4 = tumorPadrao.match(/^outro cancer:\s*(.+)$/i);
-            if (m1) {
-                tumorSel = "Outro câncer";
-                textoOutro = m1[1].trim();
-            } else if (m2) {
-                tumorSel = "Outro câncer";
-                textoOutro = m2[1].trim();
-            } else if (m3) {
-                tumorSel = "Outro câncer";
-                textoOutro = m3[1].trim();
-            } else if (m4) {
-                tumorSel = "Outro câncer";
-                textoOutro = m4[1].trim();
-            }
-        }
+        const p = this.parenteEditandoIndex !== null ? this.parentes[this.parenteEditandoIndex] : null;
+        const sexo = p ? p.sexo : "F";
 
         const row = document.createElement("div");
         row.className = "tumor-entry-row";
 
-        const mainInputs = document.createElement("div");
-        mainInputs.className = "tumor-entry-main-inputs";
+        // 1. Combobox Wrapper para Diagnóstico (Filtro e Autocomplete com Busca)
+        const wrapDiag = document.createElement("div");
+        wrapDiag.className = "diag-combobox-wrapper parentesco-combobox-wrapper";
+        wrapDiag.style.position = "relative";
+        wrapDiag.style.display = "flex";
+        wrapDiag.style.alignItems = "center";
+        wrapDiag.style.flex = "1";
+        wrapDiag.style.minWidth = "170px";
 
-        const sel = document.createElement("select");
-        sel.className = "table-select";
+        const inDiag = document.createElement("input");
+        inDiag.type = "text";
+        inDiag.className = "table-input diag-combobox-input parentesco-combobox-input";
+        inDiag.placeholder = "Selecione ou digite o diagnóstico...";
+        inDiag.autocomplete = "off";
+        inDiag.spellcheck = false;
 
-        let encontrouMatch = false;
-        const normalizarStr = s => (s || "").replace(/^\d+,\s*/, "").trim().toLowerCase();
+        let valorInicial = tumorPadrao || "";
+        const normPadrao = valorInicial ? normalizarNomeTumor(valorInicial) : "";
+        inDiag.value = normPadrao;
 
-        listaOpcoes.forEach(item => {
-            const opt = document.createElement("option");
-            opt.value = item.label;
-            opt.dataset.code = item.code;
-            opt.textContent = item.isStatus ? item.label : `${item.code}, ${item.label}`;
+        const btnArrowDiag = document.createElement("button");
+        btnArrowDiag.type = "button";
+        btnArrowDiag.className = "combobox-arrow-btn parentesco-combobox-arrow";
+        btnArrowDiag.tabIndex = -1;
+        btnArrowDiag.title = "Abrir lista de diagnósticos";
+        btnArrowDiag.innerHTML = `
+            <svg width="10" height="6" viewBox="0 0 10 6">
+                <path d="M1 1L5 5L9 1" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+            </svg>
+        `;
 
-            const matchPorCodigo = codigoPadrao && String(codigoPadrao) === String(item.code);
-            const matchPorTexto = normalizarStr(item.label) === normalizarStr(tumorSel);
-            const matchPorOutro = this.isDiagnosticoOutro(item.label) && this.isDiagnosticoOutro(tumorSel);
-            const matchPorEn = item.en && normalizarStr(item.en) === normalizarStr(tumorSel);
-            const matchPorStatus = (this.isHistoricoDesconhecido(item.code) && (this.isHistoricoDesconhecido(tumorSel) || this.isHistoricoDesconhecido(codigoPadrao))) ||
-                                   (this.isSemHistorico(item.code) && (this.isSemHistorico(tumorSel) || this.isSemHistorico(codigoPadrao)));
+        wrapDiag.appendChild(inDiag);
+        wrapDiag.appendChild(btnArrowDiag);
 
-            if (!encontrouMatch && (matchPorCodigo || matchPorTexto || matchPorOutro || matchPorEn || matchPorStatus)) {
-                opt.selected = true;
-                encontrouMatch = true;
-            }
-            sel.appendChild(opt);
-        });
+        // 2. Campo Livre para "Outro" (Habilita quando "Outro" for selecionado)
+        const inOutro = document.createElement("input");
+        inOutro.type = "text";
+        inOutro.className = "table-input diag-outro-custom-input";
+        inOutro.placeholder = "Especifique o diagnóstico...";
+        inOutro.value = outroTextoPadrao || "";
+        inOutro.style.flex = "1";
+        inOutro.style.minWidth = "150px";
+        inOutro.style.display = (normPadrao === "Outro") ? "block" : "none";
 
-        // Caso tumorSel não estivesse na lista (ex: diagnóstico antigo ou customizado)
-        if (!encontrouMatch && tumorSel && !this.isDiagnosticoOutro(tumorSel) && !this.isStatusDiagnostico(tumorSel)) {
-            const optCustom = document.createElement("option");
-            optCustom.value = tumorSel;
-            optCustom.textContent = tumorSel;
-            optCustom.selected = true;
-            sel.appendChild(optCustom);
-        }
-
+        // 3. Campo de Idade ao Diagnóstico
         const inIdade = document.createElement("input");
         inIdade.type = "number";
-        inIdade.className = "table-input-number";
-        inIdade.placeholder = "Idade ao Dx";
-        inIdade.style.width = "105px";
+        inIdade.className = "table-input diag-idade-input";
+        inIdade.placeholder = "Idade";
+        inIdade.title = "Idade ao diagnóstico em anos";
+        inIdade.style.width = "72px";
         inIdade.style.textAlign = "center";
         inIdade.min = "0";
         inIdade.max = "120";
-        inIdade.value = (idadePadrao !== null && idadePadrao !== undefined && !this.isStatusDiagnostico(tumorSel)) ? idadePadrao : "";
+        inIdade.value = (idadePadrao !== null && idadePadrao !== undefined) ? idadePadrao : "";
 
+        // 4. Botão de Remoção de Linha
         const btnRem = document.createElement("button");
         btnRem.type = "button";
-        btnRem.className = "btn btn-danger btn-sm";
-        btnRem.title = "Remover este diagnóstico";
-        btnRem.textContent = "✕";
-        btnRem.addEventListener("click", () => row.remove());
+        btnRem.className = "btn-remove-tumor";
+        btnRem.title = "Remover diagnóstico";
+        btnRem.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+        btnRem.addEventListener("click", () => {
+            row.remove();
+        });
 
-        mainInputs.appendChild(sel);
-        if (window.SearchableSelect && typeof window.SearchableSelect.enhance === "function") {
-            window.SearchableSelect.enhance(sel);
-        }
-        mainInputs.appendChild(inIdade);
-        mainInputs.appendChild(btnRem);
-
-        // Container e Campo de especificação "Outros"
-        const outroWrap = document.createElement("div");
-        outroWrap.className = "tumor-entry-outro-wrap";
-
-        const inOutro = document.createElement("input");
-        inOutro.type = "text";
-        inOutro.className = "table-input-outro";
-        inOutro.placeholder = "Qual diagnóstico? Especifique o tumor/lesão do familiar...";
-        inOutro.value = textoOutro;
-
-        outroWrap.appendChild(inOutro);
-
-        const atualizarVisibilidadeCampos = (animarFoco = false) => {
-            const isStatus = this.isStatusDiagnostico(sel.value);
-            const isOutro = this.isDiagnosticoOutro(sel.value);
+        // Reatividade dinâmica: atualiza visibilidade de 'Outro' e habilitação de Idade
+        const atualizarReatividade = (itemObj) => {
+            const val = inDiag.value.trim();
+            const isStatus = (itemObj && itemObj.isStatus) || val === "Sem histórico" || val === "Histórico desconhecido";
+            const isOutro = (itemObj && (itemObj.isOutro || itemObj.label === "Outro")) || val.toLowerCase() === "outro";
 
             if (isStatus) {
-                inIdade.style.display = "none";
                 inIdade.value = "";
-                outroWrap.style.display = "none";
+                inIdade.disabled = true;
+                inIdade.placeholder = "—";
+                inIdade.style.opacity = "0.4";
+                inOutro.style.display = "none";
+                inOutro.value = "";
+            } else if (isOutro) {
+                inIdade.disabled = false;
+                inIdade.placeholder = "Idade Dx";
+                inIdade.style.opacity = "1";
+                inOutro.style.display = "block";
+                setTimeout(() => inOutro.focus(), 50);
             } else {
-                inIdade.style.display = "";
-                if (isOutro) {
-                    outroWrap.style.display = "block";
-                    if (animarFoco) {
-                        setTimeout(() => inOutro.focus(), 60);
-                    }
-                } else {
-                    outroWrap.style.display = "none";
-                }
+                inIdade.disabled = false;
+                inIdade.placeholder = "Idade Dx";
+                inIdade.style.opacity = "1";
+                inOutro.style.display = "none";
             }
         };
 
-        sel.addEventListener("change", () => atualizarVisibilidadeCampos(true));
+        // Attach Combobox
+        DiagnosticoCombobox.attach(wrapDiag, inDiag, btnArrowDiag, row, () => sexo, (item) => {
+            atualizarReatividade(item);
+        });
 
-        row.appendChild(mainInputs);
-        row.appendChild(outroWrap);
+        inDiag.addEventListener("input", () => {
+            const match = DiagnosticoCombobox.obterItemPorTexto(inDiag.value, sexo);
+            atualizarReatividade(match);
+        });
+
+        if (normPadrao) {
+            const itemInicial = DiagnosticoCombobox.obterItemPorTexto(normPadrao, sexo);
+            atualizarReatividade(itemInicial);
+        } else {
+            // Nova linha vazia: deixa idade habilitada para preenchimento
+            inIdade.disabled = false;
+            inIdade.placeholder = "Idade Dx";
+            inIdade.style.opacity = "1";
+            inOutro.style.display = "none";
+        }
+
+        row.appendChild(wrapDiag);
+        row.appendChild(inOutro);
+        row.appendChild(inIdade);
+        row.appendChild(btnRem);
         container.appendChild(row);
-
-        atualizarVisibilidadeCampos(false);
     },
 
     salvarDiagnosticosModal: function() {
         if (this.parenteEditandoIndex === null) return;
         const p = this.parentes[this.parenteEditandoIndex];
-        const container = document.getElementById("modal-tumores-list");
-        const rows = container.querySelectorAll(".tumor-entry-row");
 
-        const cancerDiags = [];
-        let statusDiag = null;
+        // 1. Salvar Exame Genético
+        const selStatus = document.getElementById("modal-gen-status");
+        const inGene = document.getElementById("modal-gen-gene");
+        const inVariante = document.getElementById("modal-gen-variante");
 
-        rows.forEach(r => {
-            const sel = r.querySelector("select");
-            const inIdade = r.querySelector(".table-input-number, input[type='number']");
-            const inOutro = r.querySelector(".table-input-outro");
-            if (sel && sel.value) {
-                const optSel = sel.selectedOptions && sel.selectedOptions[0];
-                const codigo = optSel ? (optSel.dataset.code || "") : "";
+        const statusGen = selStatus ? selStatus.value : "nao_realizado";
+        const geneVal = inGene ? inGene.value.trim().toUpperCase() : "";
+        const varianteVal = inVariante ? inVariante.value.trim() : "";
 
-                if (this.isHistoricoDesconhecido(sel.value) || this.isHistoricoDesconhecido(codigo)) {
-                    statusDiag = {
-                        codigo: "HIST_DESC",
-                        tumor: "Histórico desconhecido",
-                        idade: null,
-                        outro: ""
-                    };
-                } else if (this.isSemHistorico(sel.value) || this.isSemHistorico(codigo)) {
-                    statusDiag = {
-                        codigo: "SEM_HIST",
-                        tumor: "Sem histórico",
-                        idade: null,
-                        outro: ""
-                    };
-                } else {
-                    const diag = {
-                        codigo: codigo,
-                        tumor: sel.value,
-                        idade: (inIdade && inIdade.value !== "") ? parseInt(inIdade.value, 10) : null
-                    };
-                    if (this.isDiagnosticoOutro(sel.value)) {
-                        diag.outro = inOutro && inOutro.value ? inOutro.value.trim() : "";
-                    }
-                    cancerDiags.push(diag);
-                }
-            }
-        });
-
-        // Se houver diagnósticos oncológicos reais, eles têm prioridade
-        if (cancerDiags.length > 0) {
-            p.diags = cancerDiags;
-            p.history_code = '2';
-        } else if (statusDiag) {
-            p.diags = [statusDiag];
-            p.history_code = statusDiag.codigo === 'HIST_DESC' ? '0' : '1';
+        if (statusGen !== "nao_realizado") {
+            p.exameGenetico = {
+                status: statusGen,
+                gene: geneVal,
+                variante: varianteVal
+            };
         } else {
-            p.diags = [];
-            p.history_code = '1';
+            p.exameGenetico = {
+                status: "nao_realizado",
+                gene: "",
+                variante: ""
+            };
         }
 
+        // 2. Salvar Diagnósticos Oncológicos
+        const container = document.getElementById("modal-tumores-list");
+        const rows = container.querySelectorAll(".tumor-entry-row");
+        const sexo = p ? p.sexo : "F";
+
+        const novosDiags = [];
+        rows.forEach(r => {
+            const inDiag = r.querySelector(".diag-combobox-input");
+            const inOutro = r.querySelector(".diag-outro-custom-input");
+            const inIdade = r.querySelector(".diag-idade-input");
+            if (!inDiag) return;
+
+            const val = inDiag.value.trim();
+            if (!val) return;
+
+            const itemOficial = DiagnosticoCombobox.obterItemPorTexto(val, sexo);
+            let tumorNome = itemOficial ? itemOficial.label : normalizarNomeTumor(val);
+            let code = itemOficial ? itemOficial.code : "";
+            let isStatus = itemOficial ? !!itemOficial.isStatus : (tumorNome === "Sem histórico" || tumorNome === "Histórico desconhecido");
+
+            let outroTexto = "";
+            if ((tumorNome === "Outro" || tumorNome === "Outro câncer") && inOutro) {
+                outroTexto = inOutro.value.trim();
+            }
+
+            const rawDiag = {
+                tumor: tumorNome,
+                codigo: code,
+                code: code,
+                isStatus: isStatus,
+                outro: outroTexto,
+                outroTexto: outroTexto,
+                idade: (!isStatus && inIdade && inIdade.value) ? parseInt(inIdade.value, 10) : null
+            };
+
+            novosDiags.push(typeof resolverDiagnosticoRedcap === "function" ? resolverDiagnosticoRedcap(rawDiag, sexo) : rawDiag);
+        });
+
+        // Se o usuário adicionou diagnósticos oncológicos reais, remove marcação isolada de status ("Sem histórico")
+        const temTumorReal = novosDiags.some(d => !d.isStatus && d.codigo !== "SEM_HIST" && d.codigo !== "HIST_DESC" && d.tumor !== "Sem histórico" && d.tumor !== "Histórico desconhecido");
+        const diagsFinais = temTumorReal ? novosDiags.filter(d => !d.isStatus && d.codigo !== "SEM_HIST" && d.codigo !== "HIST_DESC") : novosDiags;
+
+        if (diagsFinais.length > 0) {
+            p.diags = diagsFinais;
+            if (temTumorReal) {
+                p.history_code = "2";
+            } else if (diagsFinais.some(d => d.codigo === "HIST_DESC" || d.code === "HIST_DESC")) {
+                p.history_code = "0";
+            } else {
+                p.history_code = "1";
+            }
+        } else {
+            p.diags = [{ tumor: "Sem histórico", codigo: "SEM_HIST", code: "SEM_HIST", isStatus: true, idade: null, outro: "", outroTexto: "" }];
+            p.history_code = "1";
+        }
         this.fecharModalDiagnosticos();
         this.renderizarTabela();
         this.sincronizarHeredograma();
     },
 
-    exportarJSON: function() {
-        const payload = {
-            versao: "1.2",
+    atualizarReatividadeExameGenetico: function() {
+        const selStatus = document.getElementById("modal-gen-status");
+        const inGene = document.getElementById("modal-gen-gene");
+        const inVariante = document.getElementById("modal-gen-variante");
+        const boxDetalhes = document.getElementById("modal-gen-detalhes");
+        const previewBox = document.getElementById("modal-gen-preview-box");
+        const previewText = document.getElementById("modal-gen-preview-text");
+        if (!selStatus) return;
+
+        const status = selStatus.value;
+        const isAtivo = (status && status !== "nao_realizado" && status !== "sem_teste");
+
+        if (boxDetalhes) {
+            boxDetalhes.style.opacity = isAtivo ? "1" : "0.35";
+            boxDetalhes.style.pointerEvents = isAtivo ? "auto" : "none";
+        }
+        if (inGene) inGene.disabled = !isAtivo;
+        if (inVariante) inVariante.disabled = !isAtivo;
+
+        if (!isAtivo) {
+            if (previewBox) previewBox.style.display = "none";
+            return;
+        }
+
+        if (previewBox) previewBox.style.display = "flex";
+
+        let sinal = "+";
+        let cor = "#7c3aed";
+        let bg = "rgba(124, 58, 237, 0.08)";
+        let border = "rgba(124, 58, 237, 0.3)";
+
+        if (status === "negativo") {
+            sinal = "-";
+            cor = "#475569";
+            bg = "rgba(100, 116, 139, 0.08)";
+            border = "rgba(100, 116, 139, 0.3)";
+        } else if (status === "vus") {
+            sinal = "VUS";
+            cor = "#d97706";
+            bg = "rgba(217, 119, 6, 0.08)";
+            border = "rgba(217, 119, 6, 0.3)";
+        }
+
+        const gene = inGene && inGene.value.trim() ? inGene.value.trim().toUpperCase() : "";
+        const variante = inVariante && inVariante.value.trim() ? inVariante.value.trim() : "";
+        const textoNotacao = gene ? `${sinal} ${gene}${variante ? ' (' + variante + ')' : ''}` : sinal;
+
+        if (previewText) {
+            previewText.textContent = textoNotacao;
+            previewText.style.color = cor;
+        }
+        if (previewBox) {
+            previewBox.style.background = bg;
+            previewBox.style.borderColor = border;
+        }
+    },
+
+    selecionarChipGene: function(geneNome) {
+        const selStatus = document.getElementById("modal-gen-status");
+        const inGene = document.getElementById("modal-gen-gene");
+        if (selStatus && selStatus.value === "nao_realizado") {
+            selStatus.value = "positivo";
+        }
+        if (inGene) {
+            inGene.value = geneNome;
+            inGene.focus();
+        }
+        this.atualizarReatividadeExameGenetico();
+    },
+
+    gerarPayloadJSON: function() {
+        // Garante calibração total de códigos REDCap (codigo, code, outro, history_code) antes da exportação
+        const parentesCalibrados = (typeof normalizarParentesRedcap === "function")
+            ? normalizarParentesRedcap(this.parentes)
+            : this.parentes;
+
+        return {
+            versao: "1.3",
             criadoEm: new Date().toISOString(),
             dataAtendimento: document.getElementById("input-data-atendimento") ? document.getElementById("input-data-atendimento").value : new Date().toISOString().slice(0, 10),
-            fonte: "AGC Analytics — Formulário de Atendimento Clínico (FMRP-USP)",
-            parentes: this.parentes
+            fonte: "AGC Analytics — Gerador de Heredogramas com IA (FMRP-USP)",
+            parentes: parentesCalibrados
         };
+    },
 
+    exportarJSON: function() {
+        const payload = this.gerarPayloadJSON();
         const jsonStr = JSON.stringify(payload, null, 2);
         const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
         const url = URL.createObjectURL(blob);
@@ -3179,6 +3572,20 @@ const TabelaParentes = {
         URL.revokeObjectURL(url);
     },
 
+    enviarParaFormulario: function() {
+        if (!Array.isArray(this.parentes) || this.parentes.length === 0) {
+            alert("Adicione ao menos um membro na tabela antes de enviar ao Formulário Clínico.");
+            return;
+        }
+        const payload = this.gerarPayloadJSON();
+        if (!window.AgcShell || !window.AgcShell.savePedigreeHandoff(payload, "Gerador com IA")) {
+            alert("Não foi possível preparar o envio direto (armazenamento local bloqueado). Utilize o botão 'Exportar JSON'.");
+            return;
+        }
+        const targetUrl = window.AgcShell.getFormularioUrl("gerador_ia");
+        window.location.href = targetUrl;
+    },
+
     importarJSON: function(event) {
         const file = event.target.files[0];
         if (!file) return;
@@ -3188,11 +3595,16 @@ const TabelaParentes = {
             try {
                 const dados = JSON.parse(e.target.result);
                 if (dados && Array.isArray(dados.parentes)) {
-                    this.parentes = dados.parentes;
+                    this.parentes = (typeof normalizarParentesRedcap === "function")
+                        ? normalizarParentesRedcap(dados.parentes)
+                        : dados.parentes;
                     if (dados.dataAtendimento) {
                         const inputData = document.getElementById("input-data-atendimento");
                         if (inputData) {
-                            inputData.value = window.AGCDateInput ? window.AGCDateInput.formatToBr(dados.dataAtendimento) : dados.dataAtendimento;
+                            let dtVal = String(dados.dataAtendimento).trim();
+                            const mBr = dtVal.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                            if (mBr) dtVal = `${mBr[3]}-${mBr[2]}-${mBr[1]}`;
+                            inputData.value = dtVal;
                         }
                     }
                     this.renderizarTabela();
@@ -3207,16 +3619,12 @@ const TabelaParentes = {
             event.target.value = "";
         };
         reader.readAsText(file);
-    },
-
-    limparTabela: function() {
-        if (confirm("Deseja limpar toda a tabela de parentes e reiniciar apenas com o probando?")) {
-            this.inicializarProbandoPadrao();
-            this.renderizarTabela();
-            this.sincronizarHeredograma();
-        }
     }
 };
 
 window.TabelaParentes = TabelaParentes;
 window.ParentescoCombobox = ParentescoCombobox;
+window.DiagnosticoCombobox = DiagnosticoCombobox;
+window.escapeHTML = escapeHTML;
+window.normalizarTextoParentesco = normalizarTextoParentesco;
+

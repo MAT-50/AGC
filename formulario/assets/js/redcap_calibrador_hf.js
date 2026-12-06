@@ -14,34 +14,30 @@
     'use strict';
 
     // Dicionário de Rótulos de Tumores REDCap para História Familiar
-    const TUMORES_HF_LABELS = {
-        '0': 'Câncer de endométrio',
-        '1': 'Câncer de pulmão',
-        '2': 'Melanoma',
-        '4': 'Câncer renal',
-        '5': 'Câncer de mama',
-        '6': 'Câncer de ovário',
-        '7': 'Câncer colorretal',
-        '8': 'Câncer de pâncreas',
-        '9': 'Linfoma ou leucemia',
-        '10': 'Outro câncer',
-        '11': 'Síndrome de Cowden',
-        '12': 'Síndrome de Bannayan-Riley-Ruvalcaba',
-        '13': 'Câncer epitelial peritoneal / trompas de Falópio',
-        '14': 'Osteossarcoma',
-        '15': 'Sarcoma de partes moles',
-        '16': 'Tumor de SNC',
-        '17': 'Carcinoma adrenocortical',
-        '18': 'Câncer gástrico',
-        '19': 'Polipose juvenil',
-        '20': 'Síndrome de Peutz-Jeghers',
-        '21': 'Síndrome de von Hippel-Lindau (VHL)',
-        '22': 'Câncer de intestino delgado',
-        '23': 'Carcinoma urotelial',
-        '24': 'Carcinoma / adenoma sebáceo',
-        '25': 'Câncer de vias biliares',
-        '26': 'Ceratoacantoma'
-    };
+    // Derivado da fonte canônica shared/schemas/redcap_contracts.json (via window.AGC_REDCAP_CONTRACTS)
+    const _CONTRACTS = window.AGC_REDCAP_CONTRACTS || null;
+    const TUMORES_HF_LABELS = (() => {
+        if (_CONTRACTS && Array.isArray(_CONTRACTS.tumores_hf_feminino)) {
+            const mapa = {};
+            _CONTRACTS.tumores_hf_feminino.forEach(item => {
+                if (!item.isStatus && item.code !== undefined) {
+                    mapa[String(item.code)] = item.hfLabel || item.label;
+                }
+            });
+            return mapa;
+        }
+        return {
+            '0': 'Câncer de endométrio', '1': 'Câncer de pulmão', '2': 'Melanoma', '4': 'Câncer renal',
+            '5': 'Câncer de mama', '6': 'Câncer de ovário', '7': 'Câncer colorretal', '8': 'Câncer de pâncreas',
+            '9': 'Linfoma ou leucemia', '10': 'Outro câncer', '11': 'Síndrome de Cowden',
+            '12': 'Síndrome de Bannayan-Riley-Ruvalcaba', '13': 'Câncer epitelial peritoneal / trompas de Falópio',
+            '14': 'Osteossarcoma', '15': 'Sarcoma de partes moles', '16': 'Tumor de SNC',
+            '17': 'Carcinoma adrenocortical', '18': 'Câncer gástrico', '19': 'Polipose juvenil',
+            '20': 'Síndrome de Peutz-Jeghers', '21': 'Síndrome de von Hippel-Lindau (VHL)',
+            '22': 'Câncer de intestino delgado', '23': 'Carcinoma urotelial', '24': 'Carcinoma / adenoma sebáceo',
+            '25': 'Câncer de vias biliares', '26': 'Ceratoacantoma'
+        };
+    })();
 
     const RedcapCalibradorHF = {
 
@@ -57,172 +53,265 @@
         },
 
         /**
+         * Dupla Blindagem no Calibrador:
+         * Resolve o código numérico oficial REDCap de um diagnóstico mesmo se `d.codigo`
+         * não tiver sido preenchido (ex: JSON externo, rascunho antigo ou uso de `d.code`).
+         * Retorna { codigo, outro } ou { codigo: '', outro: '' } se for status.
+         */
+        resolverCodigoTumor: function(d, sexo) {
+            if (!d) return { codigo: '', outro: '' };
+            const s = (sexo || '').toUpperCase().trim();
+            let cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : '')).trim();
+            const rawTumor = String(d.tumor || d.nome || d.label || '').trim();
+            const norm = this.normalizarTexto(rawTumor).replace(/^\d+,\s*/, '').trim();
+            let outro = String(d.outro || d.outroTexto || '').trim();
+
+            if (cod === 'HIST_DESC' || cod === 'SEM_HIST' || norm === 'historico desconhecido' || norm === 'sem historico' || norm === "don't know" || norm === 'none listed' || norm === 'desconhecido' || norm === 'sem neoplasias relatadas') {
+                return { codigo: '', outro: '' };
+            }
+
+            // Correção defensiva de Próstata com código legado "0" em homens -> "6"
+            if (s === 'M' && cod === '0' && norm.includes('prostat')) {
+                cod = '6';
+            }
+
+            // Extrai texto embutido em "Outro: X" ou "Outro (X)"
+            if (!outro && rawTumor) {
+                const mOutro = rawTumor.match(/^(?:outros?(?:\s+c[aâ]ncer)?)\s*(?::\s*|\((.+)\)$)(.*)$/i);
+                if (mOutro) {
+                    outro = (mOutro[1] || mOutro[2] || '').trim().replace(/\)$/, '').trim();
+                    cod = '10';
+                }
+            }
+
+            // Se já tem código numérico válido (exceto 0 em homens)
+            if (cod && /^\d+$/.test(cod)) {
+                if (s === 'M' && cod === '0') {
+                    cod = norm.includes('prostat') ? '6' : '10';
+                }
+                if (cod === '10' && !outro && norm && norm !== 'outro' && norm !== 'outros' && norm !== 'outro cancer') {
+                    outro = rawTumor;
+                }
+                return { codigo: cod, outro: outro };
+            }
+
+            // Dedução completa por texto / sinônimos
+            if (norm === 'outro' || norm === 'outros' || norm === 'outro cancer') return { codigo: '10', outro: outro };
+            if (norm.includes('cowden')) return { codigo: '11', outro: '' };
+            if (norm.includes('bannayan')) return { codigo: '12', outro: '' };
+            if (norm.includes('polipose juvenil')) return { codigo: '19', outro: '' };
+            if (norm.includes('peutz')) return { codigo: '20', outro: '' };
+            if (norm.includes('hippel') || /\bvhl\b/.test(norm)) return { codigo: '21', outro: '' };
+            if (norm.includes('periton') || /\btuba\b/.test(norm) || norm.includes('trompa')) return { codigo: '13', outro: '' };
+            if (norm.includes('osteossarcoma') || norm === 'osteo') return { codigo: '14', outro: '' };
+            if (norm.includes('sarcoma')) return { codigo: '15', outro: '' };
+            if (/\bsnc\b/.test(norm) || norm.includes('sistema nervoso') || norm.includes('cerebr') || norm.includes('glioblast') || norm.includes('astrocit') || norm.includes('meduloblast') || norm.includes('plexo coroide')) return { codigo: '16', outro: '' };
+            if ((norm.includes('adrenocortical') || norm.includes('suprarrenal') || norm.includes('adrenal')) && !norm.includes('feocromocitoma')) return { codigo: '17', outro: '' };
+            if (norm.includes('gastric') || norm.includes('estomago')) return { codigo: '18', outro: '' };
+            if (norm.includes('intestino delgado') || norm.includes('int. delgado') || norm.includes('duodeno') || norm.includes('jejuno') || /\bileo\b/.test(norm)) return { codigo: '22', outro: '' };
+            if (norm.includes('urotelial') || norm.includes('bexiga') || norm.includes('ureter') || norm.includes('pelve renal')) return { codigo: '23', outro: '' };
+            if (norm.includes('sebaceo')) return { codigo: '24', outro: '' };
+            if (norm.includes('vias biliares') || norm.includes('colangiocarcinoma') || norm.includes('vesicula biliar')) return { codigo: '25', outro: '' };
+            if (norm.includes('queratoacantoma') || norm.includes('ceratoacantoma')) return { codigo: '26', outro: '' };
+            if (norm.includes('mama') || norm.includes('breast')) return { codigo: '5', outro: '' };
+            if (norm.includes('ovario') || norm.includes('ovarian')) return { codigo: s === 'M' ? '10' : '6', outro: s === 'M' ? (outro || rawTumor) : '' };
+            if (norm.includes('prostat')) return { codigo: s === 'F' ? '10' : '6', outro: s === 'F' ? (outro || rawTumor) : '' };
+            if (norm.includes('colon') || /\breto\b/.test(norm) || norm.includes('retossigmoide') || norm.includes('colorretal') || norm.includes('intestino') || /\bceco\b/.test(norm) || norm.includes('sigmoide')) return { codigo: '7', outro: '' };
+            if (norm.includes('pancrea')) return { codigo: '8', outro: '' };
+            if (norm.includes('linfoma') || norm.includes('leucemia') || norm.includes('lymphoma') || norm.includes('leukemia')) return { codigo: '9', outro: '' };
+            if (norm.includes('pulmao') || norm.includes('pulmonar') || norm.includes('lung')) return { codigo: '1', outro: '' };
+            if (norm.includes('melanoma') && !norm.includes('nao melanoma') && !norm.includes('nao-melanoma') && !norm.includes('n-mel')) return { codigo: '2', outro: '' };
+            if (/\brim\b/.test(norm) || norm.includes('renal') || norm.includes('kidney')) return { codigo: '4', outro: '' };
+            if ((norm.includes('endometrio') || norm.includes('endometrial') || (/\butero\b/.test(norm) && !norm.includes('colo'))) && s !== 'M') return { codigo: '0', outro: '' };
+
+            // Qualquer outro tumor real fora dos 25 códigos oficiais -> Outro câncer (10) + othercan
+            if (rawTumor) {
+                return { codigo: '10', outro: outro || rawTumor };
+            }
+            return { codigo: '', outro: '' };
+        },
+
+        /**
          * Classifica um parente da tabela nas categorias e instrumentos do REDCap
          */
         classificarParente: function(p) {
             const codA = (p.codA || '').toUpperCase().trim();
             const b = parseInt(p.codB, 10) || 0;
-            const c = parseInt(p.codC, 10) || 0;
+            const strC = (p.codC !== null && p.codC !== undefined) ? String(p.codC).trim() : '0';
+            const hasDotInC = strC.includes('.');
+            const c = hasDotInC ? 0 : (parseInt(strC, 10) || 0);
             const sexo = (p.sexo || '').toUpperCase().trim();
-            const parNorm = this.normalizarTexto(p.parentesco || '');
+            const parNormRaw = this.normalizarTexto(p.parentesco || '');
+            const parNorm = parNormRaw.replace(/\s+\d+$/, '').trim();
 
             // 1. Probando (A1 sem descendência): não vai para HF (já tem abas 1 a 3)
-            if (codA === 'A1' && b === 0 && c === 0) {
+            if (codA === 'A1' && b === 0 && !hasDotInC && c === 0) {
                 return { tipo: 'probando', ignorar: true };
+            }
+
+            // 1B. Cônjuges / não consanguíneos (Z...): ignorados imediatamente para nunca casar por substring
+            if (
+                codA.startsWith('Z') ||
+                parNorm.includes('conjuge') || parNorm.includes('espos') ||
+                parNorm.includes('marid') || parNorm.includes('madrast') || parNorm.includes('padrast')
+            ) {
+                return { tipo: 'outro', ignorar: true };
             }
 
             // 2. Pais e Avós (hf_pais_e_avs)
             // Pai
-            if (codA === 'B1' && b === 0 && c === 0 || parNorm === 'pai') {
+            if ((codA === 'B1' && b === 0 && !hasDotInC && c === 0) || parNorm === 'pai') {
                 return { tipo: 'fixo', form: 'hf_pais_e_avs', prefixo: 'dad_', rotuloParente: 'Pai' };
             }
             // Mãe
-            if (codA === 'C1' && b === 0 && c === 0 || parNorm === 'mae') {
+            if ((codA === 'C1' && b === 0 && !hasDotInC && c === 0) || parNorm === 'mae') {
                 return { tipo: 'fixo', form: 'hf_pais_e_avs', prefixo: 'mom_', rotuloParente: 'Mãe' };
             }
             // Avô Paterno
-            if (codA === 'D1' && b === 0 && c === 0 || parNorm === 'avo paterno') {
+            if ((codA === 'D1' && b === 0 && !hasDotInC && c === 0) || parNorm === 'avo paterno') {
                 return { tipo: 'fixo', form: 'hf_pais_e_avs', prefixo: 'pgpa_', rotuloParente: 'Avô Paterno' };
             }
             // Avó Paterna
-            if (codA === 'E1' && b === 0 && c === 0 || parNorm === 'avoa paterna' || parNorm === 'avo paterna') {
+            if ((codA === 'E1' && b === 0 && !hasDotInC && c === 0) || parNorm === 'avoa paterna' || parNorm === 'avo paterna') {
                 return { tipo: 'fixo', form: 'hf_pais_e_avs', prefixo: 'pgma_', rotuloParente: 'Avó Paterna' };
             }
             // Avô Materno
-            if (codA === 'F1' && b === 0 && c === 0 || parNorm === 'avo materno') {
+            if ((codA === 'F1' && b === 0 && !hasDotInC && c === 0) || parNorm === 'avo materno') {
                 return { tipo: 'fixo', form: 'hf_pais_e_avs', prefixo: 'mgpa_', rotuloParente: 'Avô Materno' };
             }
             // Avó Materna
-            if (codA === 'G1' && b === 0 && c === 0 || parNorm === 'avoa materna' || parNorm === 'avo materna') {
+            if ((codA === 'G1' && b === 0 && !hasDotInC && c === 0) || parNorm === 'avoa materna' || parNorm === 'avo materna') {
                 return { tipo: 'fixo', form: 'hf_pais_e_avs', prefixo: 'mgma_', rotuloParente: 'Avó Materna' };
             }
 
             // 3. Primeiro Grau (hf_primeiro_grau)
             // Irmãos (Full brothers)
-            if (codA.startsWith('A') && codA !== 'A1' && b === 0 && c === 0 && sexo === 'M' || parNorm === 'irmao') {
+            if ((codA.startsWith('A') && codA !== 'A1' && b === 0 && !hasDotInC && c === 0 && sexo === 'M') || parNorm === 'irmao') {
                 return { tipo: 'dinamico', form: 'hf_primeiro_grau', grupo: 'bro', prefixo: 'bro', rotuloGrupo: 'Irmão', fieldCount: 'f_bro', checkField: 'fam_mem1', checkVal: '1', checkLabel: '1, Full brothers' };
             }
             // Irmãs (Full sisters)
-            if (codA.startsWith('A') && codA !== 'A1' && b === 0 && c === 0 && sexo === 'F' || parNorm === 'irma') {
+            if ((codA.startsWith('A') && codA !== 'A1' && b === 0 && !hasDotInC && c === 0 && sexo === 'F') || parNorm === 'irma') {
                 return { tipo: 'dinamico', form: 'hf_primeiro_grau', grupo: 'sis', prefixo: 'sis', rotuloGrupo: 'Irmã', fieldCount: 'f_sis', checkField: 'fam_mem1', checkVal: '0', checkLabel: '0, Full sisters' };
             }
             // Filhos (Blood-related sons)
-            if (codA === 'A1' && b > 0 && c === 0 && sexo === 'M' || parNorm === 'filho') {
+            if ((codA === 'A1' && b > 0 && !hasDotInC && c === 0 && sexo === 'M') || parNorm === 'filho') {
                 return { tipo: 'dinamico', form: 'hf_primeiro_grau', grupo: 'son', prefixo: 'sons', histPrefix: 'son', rotuloGrupo: 'Filho', fieldCount: 'b_sons', checkField: 'fam_mem1', checkVal: '7', checkLabel: '7, Blood-related sons' };
             }
             // Filhas (Blood-related daughters)
-            if (codA === 'A1' && b > 0 && c === 0 && sexo === 'F' || parNorm === 'filha') {
+            if ((codA === 'A1' && b > 0 && !hasDotInC && c === 0 && sexo === 'F') || parNorm === 'filha') {
                 return { tipo: 'dinamico', form: 'hf_primeiro_grau', grupo: 'dghtr', prefixo: 'dghtr', rotuloGrupo: 'Filha', fieldCount: 'b_dghtr', checkField: 'fam_mem1', checkVal: '6', checkLabel: '6, Blood-related daughters' };
+            }
+
+            // 3B. Bisnetos (codC pontuado, ex: A1.1.1.1 -> codC = "1.1"): DEVE ser checado ANTES de Netos!
+            if (((codA === 'A1' && hasDotInC) || parNorm.includes('bisneto')) && sexo === 'M') {
+                return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_comuns', grupo: 'gg_sons', prefixo: 'gg_sons', rotuloGrupo: 'Bisneto', fieldCount: 'gg_sons', checkField: 'fam_mem_third1', checkVal: '1', checkLabel: '1, Great-grandson or Grandnephew', spec: '0', specLabel: '0, Great-grandson' };
+            }
+            if (((codA === 'A1' && hasDotInC) || parNorm.includes('bisneta')) && sexo === 'F') {
+                return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_comuns', grupo: 'gg_dghtr', prefixo: 'gg_dghtr', rotuloGrupo: 'Bisneta', fieldCount: 'gg_dghtr', checkField: 'fam_mem_third1', checkVal: '0', checkLabel: '0, Great-granddaughter or Grandniece', spec: '1', specLabel: '1, Great-granddaughter' };
             }
 
             // 4. Segundo Grau Comuns (hf_segundo_grau_comuns)
             // Netos
-            if (codA === 'A1' && b > 0 && c > 0 && sexo === 'M' || parNorm === 'neto') {
+            if ((codA === 'A1' && b > 0 && !hasDotInC && c > 0 && sexo === 'M') || parNorm === 'neto') {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_comuns', grupo: 'b_g_son', prefixo: 'g_son', histPrefix: 'b_g_son', rotuloGrupo: 'Neto', fieldCount: 'b_g_sons', checkField: 'fam_mem2', checkVal: '13', checkLabel: '13, Grandsons' };
             }
             // Netas
-            if (codA === 'A1' && b > 0 && c > 0 && sexo === 'F' || parNorm === 'neta') {
+            if ((codA === 'A1' && b > 0 && !hasDotInC && c > 0 && sexo === 'F') || parNorm === 'neta') {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_comuns', grupo: 'b_g_dghtr', prefixo: 'g_dghtr', histPrefix: 'b_g_dghtr', rotuloGrupo: 'Neta', fieldCount: 'b_g_dghtr', checkField: 'fam_mem2', checkVal: '12', checkLabel: '12, Granddaughters' };
             }
             // Sobrinhos
-            if (codA.startsWith('A') && codA !== 'A1' && b > 0 && c === 0 && sexo === 'M' || parNorm === 'sobrinho') {
+            if ((codA.startsWith('A') && codA !== 'A1' && b > 0 && !hasDotInC && c === 0 && sexo === 'M') || parNorm === 'sobrinho') {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_comuns', grupo: 'mnephew', prefixo: 'mnephew', histPrefix: 'mnephew', rotuloGrupo: 'Sobrinho', fieldCount: 'm_nephews', checkField: 'fam_mem2', checkVal: '15', checkLabel: '15, Nephews' };
             }
             // Sobrinhas
-            if (codA.startsWith('A') && codA !== 'A1' && b > 0 && c === 0 && sexo === 'F' || parNorm === 'sobrinha') {
+            if ((codA.startsWith('A') && codA !== 'A1' && b > 0 && !hasDotInC && c === 0 && sexo === 'F') || parNorm === 'sobrinha') {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_comuns', grupo: 'mniece', prefixo: 'mniece', histPrefix: 'mniece', rotuloGrupo: 'Sobrinha', fieldCount: 'm_nieces', checkField: 'fam_mem2', checkVal: '14', checkLabel: '14, Nieces' };
             }
 
             // 5. Segundo Grau Paterno (hf_segundo_grau_paternos)
             // Meio-irmão paterno
-            if (codA === 'B1' && b > 0 && c === 0 && sexo === 'M' || parNorm.includes('meio-irmao paterno')) {
+            if ((codA === 'B1' && b > 0 && !hasDotInC && c === 0 && sexo === 'M') || parNorm.includes('meio-irmao paterno')) {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_paternos', grupo: 'p_h_bro', prefixo: 'p_h_bro', rotuloGrupo: 'Meio-Irmão Paterno', fieldCount: 'p_h_bro', checkField: 'fam_mem3', checkVal: '11', checkLabel: '11, Paternal Half Brothers' };
             }
             // Meia-irmã paterna
-            if (codA === 'B1' && b > 0 && c === 0 && sexo === 'F' || parNorm.includes('meia-irma paterna')) {
+            if ((codA === 'B1' && b > 0 && !hasDotInC && c === 0 && sexo === 'F') || parNorm.includes('meia-irma paterna')) {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_paternos', grupo: 'p_h_sis', prefixo: 'p_h_sis', rotuloGrupo: 'Meia-Irmã Paterna', fieldCount: 'p_h_sis', checkField: 'fam_mem3', checkVal: '10', checkLabel: '10, Paternal Half Sisters' };
             }
             // Tio paterno
-            if (codA.startsWith('B') && codA !== 'B1' && b === 0 && c === 0 && sexo === 'M' || parNorm === 'tio paterno') {
+            if ((codA.startsWith('B') && codA !== 'B1' && b === 0 && !hasDotInC && c === 0 && sexo === 'M') || parNorm === 'tio paterno') {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_paternos', grupo: 'puncle', prefixo: 'puncle', rotuloGrupo: 'Tio Paterno', fieldCount: 'p_uncles', checkField: 'fam_mem3', checkVal: '9', checkLabel: '9, Paternal uncles' };
             }
             // Tia paterna
-            if (codA.startsWith('B') && codA !== 'B1' && b === 0 && c === 0 && sexo === 'F' || parNorm === 'tia paterna') {
+            if ((codA.startsWith('B') && codA !== 'B1' && b === 0 && !hasDotInC && c === 0 && sexo === 'F') || parNorm === 'tia paterna') {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_paternos', grupo: 'paunt', prefixo: 'paunt', rotuloGrupo: 'Tia Paterna', fieldCount: 'p_aunts', checkField: 'fam_mem3', checkVal: '8', checkLabel: '8, Paternal aunts' };
             }
 
             // 6. Segundo Grau Materno (hf_segundo_grau_maternos)
             // Meio-irmão materno
-            if (codA === 'C1' && b > 0 && c === 0 && sexo === 'M' || parNorm.includes('meio-irmao materno')) {
+            if ((codA === 'C1' && b > 0 && !hasDotInC && c === 0 && sexo === 'M') || parNorm.includes('meio-irmao materno')) {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_maternos', grupo: 'm_h_bro', prefixo: 'm_h_bro', rotuloGrupo: 'Meio-Irmão Materno', fieldCount: 'm_h_bro', checkField: 'fam_mem4', checkVal: '3', checkLabel: '3, Maternal Half Brothers' };
             }
             // Meia-irmã materna
-            if (codA === 'C1' && b > 0 && c === 0 && sexo === 'F' || parNorm.includes('meia-irma materna')) {
+            if ((codA === 'C1' && b > 0 && !hasDotInC && c === 0 && sexo === 'F') || parNorm.includes('meia-irma materna')) {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_maternos', grupo: 'm_h_sis', prefixo: 'm_h_sis', rotuloGrupo: 'Meia-Irmã Materna', fieldCount: 'm_h_sis', checkField: 'fam_mem4', checkVal: '2', checkLabel: '2, Maternal Half Sisters' };
             }
             // Tio materno
-            if (codA.startsWith('C') && codA !== 'C1' && b === 0 && c === 0 && sexo === 'M' || parNorm === 'tio materno') {
+            if ((codA.startsWith('C') && codA !== 'C1' && b === 0 && !hasDotInC && c === 0 && sexo === 'M') || parNorm === 'tio materno') {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_maternos', grupo: 'muncle', prefixo: 'muncle', rotuloGrupo: 'Tio Materno', fieldCount: 'm_uncles', checkField: 'fam_mem4', checkVal: '5', checkLabel: '5, Maternal uncles' };
             }
             // Tia materna
-            if (codA.startsWith('C') && codA !== 'C1' && b === 0 && c === 0 && sexo === 'F' || parNorm === 'tia materna') {
+            if ((codA.startsWith('C') && codA !== 'C1' && b === 0 && !hasDotInC && c === 0 && sexo === 'F') || parNorm === 'tia materna') {
                 return { tipo: 'dinamico', form: 'hf_segundo_grau_maternos', grupo: 'maunt', prefixo: 'maunt', rotuloGrupo: 'Tia Materna', fieldCount: 'm_aunts', checkField: 'fam_mem4', checkVal: '4', checkLabel: '4, Maternal aunts' };
             }
 
             // 7. Terceiro Grau Comuns (hf_terceiro_grau_comuns)
-            // Bisnetos e Sobrinhos-netos
-            if (parNorm.includes('bisneto') && sexo === 'M') {
-                return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_comuns', grupo: 'gg_sons', prefixo: 'gg_sons', rotuloGrupo: 'Bisneto', fieldCount: 'gg_sons', checkField: 'fam_mem_third1', checkVal: '1', checkLabel: '1, Great-grandson or Grandnephew', spec: '0', specLabel: '0, Great-grandson' };
-            }
-            if (parNorm.includes('sobrinho-neto') && sexo === 'M') {
+            // Sobrinhos-netos (A2+.b.c com c > 0)
+            if ((parNorm.includes('sobrinho-neto') || (codA.startsWith('A') && codA !== 'A1' && b > 0 && c > 0)) && sexo === 'M') {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_comuns', grupo: 'gg_sons', prefixo: 'gg_sons', rotuloGrupo: 'Sobrinho-Neto', fieldCount: 'gg_sons', checkField: 'fam_mem_third1', checkVal: '1', checkLabel: '1, Great-grandson or Grandnephew', spec: '2', specLabel: '2, Grandnephew' };
             }
-            if (parNorm.includes('bisneta') && sexo === 'F') {
-                return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_comuns', grupo: 'gg_dghtr', prefixo: 'gg_dghtr', rotuloGrupo: 'Bisneta', fieldCount: 'gg_dghtr', checkField: 'fam_mem_third1', checkVal: '0', checkLabel: '0, Great-granddaughter or Grandniece', spec: '1', specLabel: '1, Great-granddaughter' };
-            }
-            if (parNorm.includes('sobrinha-neta') && sexo === 'F') {
+            if ((parNorm.includes('sobrinha-neta') || (codA.startsWith('A') && codA !== 'A1' && b > 0 && c > 0)) && sexo === 'F') {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_comuns', grupo: 'gg_dghtr', prefixo: 'gg_dghtr', rotuloGrupo: 'Sobrinha-Neta', fieldCount: 'gg_dghtr', checkField: 'fam_mem_third1', checkVal: '0', checkLabel: '0, Great-granddaughter or Grandniece', spec: '3', specLabel: '3, Grandniece' };
             }
 
             // 8. Terceiro Grau Paterno e Materno (hf_terceiro_grau_maternos_e_paternos)
-            // Paternal Male (Primo paterno, Tio-avô paterno, Bisavô paterno)
+            // Paternal Male (Primo paterno, Tio-avô paterno D2+/E2+, Bisavô paterno)
             if (parNorm.includes('primo paterno') || (codA.startsWith('B') && codA !== 'B1' && b > 0 && sexo === 'M')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_p_male', prefixo: 'd3_p_male', rotuloGrupo: 'Primo Paterno', fieldCount: 'd3_p_male', checkField: 'fam_mem_third2', checkVal: '5', checkLabel: '5, Third-degree paternal male relative', spec: '2', specLabel: '2, Paternal Male first cousin' };
             }
-            if (parNorm.includes('tio-avo paterno') || (codA.startsWith('D') && codA !== 'D1' && b === 0 && sexo === 'M')) {
+            if (parNorm.includes('tio-avo paterno') || (((codA.startsWith('D') && codA !== 'D1') || (codA.startsWith('E') && codA !== 'E1')) && b === 0 && sexo === 'M')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_p_male', prefixo: 'd3_p_male', rotuloGrupo: 'Tio-Avô Paterno', fieldCount: 'd3_p_male', checkField: 'fam_mem_third2', checkVal: '5', checkLabel: '5, Third-degree paternal male relative', spec: '4', specLabel: '4, Paternal Great-uncle' };
             }
             if ((parNorm.includes('bisavo') && parNorm.includes('paterno') && sexo === 'M') || (['H1', 'J1'].includes(codA) && sexo === 'M')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_p_male', prefixo: 'd3_p_male', rotuloGrupo: 'Bisavô Paterno', fieldCount: 'd3_p_male', checkField: 'fam_mem_third2', checkVal: '5', checkLabel: '5, Third-degree paternal male relative', spec: '0', specLabel: '0, Paternal Great-grandfather' };
             }
 
-            // Paternal Female (Prima paterna, Tia-avó paterna, Bisavó paterna)
+            // Paternal Female (Prima paterna, Tia-avó paterna D2+/E2+, Bisavó paterna)
             if (parNorm.includes('prima paterna') || (codA.startsWith('B') && codA !== 'B1' && b > 0 && sexo === 'F')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_p_female', prefixo: 'd3_p_female', rotuloGrupo: 'Prima Paterna', fieldCount: 'd3_p_female', checkField: 'fam_mem_third2', checkVal: '4', checkLabel: '4, Third-degree paternal female relative', spec: '3', specLabel: '3, Paternal female first cousin' };
             }
-            if (parNorm.includes('tia-avoa paterna') || parNorm.includes('tia-avo paterna') || (codA.startsWith('D') && codA !== 'D1' && b === 0 && sexo === 'F')) {
+            if (parNorm.includes('tia-avoa paterna') || parNorm.includes('tia-avo paterna') || (((codA.startsWith('D') && codA !== 'D1') || (codA.startsWith('E') && codA !== 'E1')) && b === 0 && sexo === 'F')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_p_female', prefixo: 'd3_p_female', rotuloGrupo: 'Tia-Avó Paterna', fieldCount: 'd3_p_female', checkField: 'fam_mem_third2', checkVal: '4', checkLabel: '4, Third-degree paternal female relative', spec: '5', specLabel: '5, Paternal Great-aunt' };
             }
             if ((parNorm.includes('bisavo') && parNorm.includes('paterna') && sexo === 'F') || (['I1', 'K1'].includes(codA) && sexo === 'F')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_p_female', prefixo: 'd3_p_female', rotuloGrupo: 'Bisavó Paterna', fieldCount: 'd3_p_female', checkField: 'fam_mem_third2', checkVal: '4', checkLabel: '4, Third-degree paternal female relative', spec: '1', specLabel: '1, Paternal Great-grandmother' };
             }
 
-            // Maternal Male (Primo materno, Tio-avô materno, Bisavô materno)
+            // Maternal Male (Primo materno, Tio-avô materno F2+/G2+, Bisavô materno)
             if (parNorm.includes('primo materno') || (codA.startsWith('C') && codA !== 'C1' && b > 0 && sexo === 'M')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_m_male', prefixo: 'd3_m_male', rotuloGrupo: 'Primo Materno', fieldCount: 'd3_m_male', checkField: 'fam_mem_third2', checkVal: '3', checkLabel: '3, Third-degree maternal male relative', spec: '2', specLabel: '2, Maternal Male first cousin' };
             }
-            if (parNorm.includes('tio-avo materno') || (codA.startsWith('F') && codA !== 'F1' && b === 0 && sexo === 'M')) {
+            if (parNorm.includes('tio-avo materno') || (((codA.startsWith('F') && codA !== 'F1') || (codA.startsWith('G') && codA !== 'G1')) && b === 0 && sexo === 'M')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_m_male', prefixo: 'd3_m_male', rotuloGrupo: 'Tio-Avô Materno', fieldCount: 'd3_m_male', checkField: 'fam_mem_third2', checkVal: '3', checkLabel: '3, Third-degree maternal male relative', spec: '4', specLabel: '4, Maternal Great-uncle' };
             }
             if ((parNorm.includes('bisavo') && parNorm.includes('materno') && sexo === 'M') || (['L1', 'N1'].includes(codA) && sexo === 'M')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_m_male', prefixo: 'd3_m_male', rotuloGrupo: 'Bisavô Materno', fieldCount: 'd3_m_male', checkField: 'fam_mem_third2', checkVal: '3', checkLabel: '3, Third-degree maternal male relative', spec: '0', specLabel: '0, Maternal Great-grandfather' };
             }
 
-            // Maternal Female (Prima materna, Tia-avó materna, Bisavó materna)
+            // Maternal Female (Prima materna, Tia-avó materna F2+/G2+, Bisavó materna)
             if (parNorm.includes('prima materna') || (codA.startsWith('C') && codA !== 'C1' && b > 0 && sexo === 'F')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_m_female', prefixo: 'd3_m_female', rotuloGrupo: 'Prima Materna', fieldCount: 'd3_m_female', checkField: 'fam_mem_third2', checkVal: '2', checkLabel: '2, Third-degree maternal female relative', spec: '3', specLabel: '3, Maternal female first cousin' };
             }
-            if (parNorm.includes('tia-avoa materna') || parNorm.includes('tia-avo materna') || (codA.startsWith('F') && codA !== 'F1' && b === 0 && sexo === 'F')) {
+            if (parNorm.includes('tia-avoa materna') || parNorm.includes('tia-avo materna') || (((codA.startsWith('F') && codA !== 'F1') || (codA.startsWith('G') && codA !== 'G1')) && b === 0 && sexo === 'F')) {
                 return { tipo: 'dinamico_spec', form: 'hf_terceiro_grau_maternos_e_paternos', grupo: 'd3_m_female', prefixo: 'd3_m_female', rotuloGrupo: 'Tia-Avó Materna', fieldCount: 'd3_m_female', checkField: 'fam_mem_third2', checkVal: '2', checkLabel: '2, Third-degree maternal female relative', spec: '5', specLabel: '5, Maternal Great-aunt' };
             }
             if ((parNorm.includes('bisavo') && parNorm.includes('materna') && sexo === 'F') || (['M1', 'O1'].includes(codA) && sexo === 'F')) {
@@ -482,7 +571,7 @@
                 // Separa tumores reais de opções de status (desconhecido / sem histórico)
                 const diagsCancer = diags.filter(d => {
                     const nome = (d.tumor || '').trim().toLowerCase();
-                    const cod = (d.codigo || '').trim();
+                    const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : '')).trim();
                     if (cod === 'HIST_DESC' || cod === 'SEM_HIST') return false;
                     if (nome === 'histórico desconhecido' || nome === 'historico desconhecido' || nome === "don't know" || nome === 'desconhecido') return false;
                     if (nome === 'sem histórico' || nome === 'sem historico' || nome === 'none listed' || nome === 'sem neoplasias relatadas') return false;
@@ -491,13 +580,13 @@
 
                 const isDesconhecido = diags.some(d => {
                     const nome = (d.tumor || '').trim().toLowerCase();
-                    const cod = (d.codigo || '').trim();
+                    const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : '')).trim();
                     return cod === 'HIST_DESC' || nome === 'histórico desconhecido' || nome === 'historico desconhecido' || nome === "don't know" || nome === 'desconhecido';
                 }) || (diagsCancer.length === 0 && String(p.history_code) === '0');
 
                 const isSemHist = diags.some(d => {
                     const nome = (d.tumor || '').trim().toLowerCase();
-                    const cod = (d.codigo || '').trim();
+                    const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : '')).trim();
                     return cod === 'SEM_HIST' || nome === 'sem histórico' || nome === 'sem historico' || nome === 'none listed';
                 }) || (diagsCancer.length === 0 && String(p.history_code) === '1');
 
@@ -559,10 +648,15 @@
 
                 if (diagsCancer.length > 0) {
                     const codigosTumores = [];
+                    const sexoPar = (p.sexo || '').toUpperCase().trim();
+                    const outrosEspecificados = [];
                     diagsCancer.forEach(d => {
-                        const cod = String(d.codigo !== undefined ? d.codigo : '').trim();
+                        const resolvido = this.resolverCodigoTumor(d, sexoPar);
+                        const cod = resolvido.codigo;
                         if (cod === '') return;
-                        codigosTumores.push(cod);
+                        if (!codigosTumores.includes(cod)) {
+                            codigosTumores.push(cod);
+                        }
 
                         // Checkbox REDCap individual
                         const chkField = `${prefix}med___${cod}`;
@@ -571,9 +665,13 @@
                         // Idade do diagnóstico
                         const ageField = `${prefix}med${cod}`;
                         const idadeVal = (d.idade !== null && d.idade !== undefined && d.idade !== '') ? String(d.idade) : null;
-                        payloadApi[ageField] = idadeVal !== null ? idadeVal : '';
+                        if (payloadApi[ageField] === undefined || payloadApi[ageField] === '') {
+                            payloadApi[ageField] = idadeVal !== null ? idadeVal : '';
+                        }
 
-                        const nomeTumor = TUMORES_HF_LABELS[cod] || d.tumor || `Tumor #${cod}`;
+                        const nomeTumor = (sexoPar === 'M' && cod === '6')
+                            ? 'Câncer de próstata'
+                            : (TUMORES_HF_LABELS[cod] || d.tumor || `Tumor #${cod}`);
                         camposInspector.push({
                             name: ageField,
                             form: formName,
@@ -588,20 +686,25 @@
                         linhasTexto.push(`${ageField} = ${idadeVal !== null ? idadeVal : 'NULL'}`);
 
                         // Outro câncer (código 10)
-                        if (cod === '10' && d.outro) {
+                        const txtOutro = resolvido.outro || d.outro || d.outroTexto || '';
+                        if (cod === '10' && txtOutro) {
+                            if (!outrosEspecificados.includes(txtOutro)) {
+                                outrosEspecificados.push(txtOutro);
+                            }
                             const otherField = `${prefix}othercan`;
-                            payloadApi[otherField] = d.outro;
+                            const valorOther = outrosEspecificados.join('; ');
+                            payloadApi[otherField] = valorOther;
                             camposInspector.push({
                                 name: otherField,
                                 form: formName,
                                 type: 'text',
                                 label: `${rotuloParente} - Especificação de Outro Câncer`,
-                                value: d.outro,
-                                raw_value: d.outro,
+                                value: valorOther,
+                                raw_value: valorOther,
                                 isPreenchido: true,
                                 branching_logic: `[${prefix}med(10)] = '1'`
                             });
-                            linhasTexto.push(`${otherField} = ${d.outro}`);
+                            linhasTexto.push(`${otherField} = ${valorOther}`);
                         }
                     });
 
@@ -632,37 +735,17 @@
             });
 
             // 3. Processamento de Grupos Dinâmicos
-            // Mapeamento dos grupos com seus metadados REDCap
-            const dinamicConfigs = [
-                // 1º Grau
-                { grupo: 'bro', form: 'hf_primeiro_grau', prefixo: 'bro', histPrefix: 'bro', countField: 'f_bro', checkField: 'fam_mem1', checkVal: '1', checkLabel: '1, Full brothers', famMemGen: '1', rotulo: 'Irmão' },
-                { grupo: 'sis', form: 'hf_primeiro_grau', prefixo: 'sis', histPrefix: 'sis', countField: 'f_sis', checkField: 'fam_mem1', checkVal: '0', checkLabel: '0, Full sisters', famMemGen: '0', rotulo: 'Irmã' },
-                { grupo: 'son', form: 'hf_primeiro_grau', prefixo: 'sons', histPrefix: 'son', countField: 'b_sons', checkField: 'fam_mem1', checkVal: '7', checkLabel: '7, Blood-related sons', famMemGen: '7', rotulo: 'Filho' },
-                { grupo: 'dghtr', form: 'hf_primeiro_grau', prefixo: 'dghtr', histPrefix: 'dghtr', countField: 'b_dghtr', checkField: 'fam_mem1', checkVal: '6', checkLabel: '6, Blood-related daughters', famMemGen: '6', rotulo: 'Filha' },
-                // 2º Grau Comuns
-                { grupo: 'b_g_son', form: 'hf_segundo_grau_comuns', prefixo: 'g_son', histPrefix: 'b_g_son', countField: 'b_g_sons', checkField: 'fam_mem2', checkVal: '13', checkLabel: '13, Grandsons', famMemGen: '13', rotulo: 'Neto' },
-                { grupo: 'b_g_dghtr', form: 'hf_segundo_grau_comuns', prefixo: 'g_dghtr', histPrefix: 'b_g_dghtr', countField: 'b_g_dghtr', checkField: 'fam_mem2', checkVal: '12', checkLabel: '12, Granddaughters', famMemGen: '12', rotulo: 'Neta' },
-                { grupo: 'mnephew', form: 'hf_segundo_grau_comuns', prefixo: 'mnephew', histPrefix: 'mnephew', countField: 'm_nephews', checkField: 'fam_mem2', checkVal: '15', checkLabel: '15, Nephews', famMemGen: '15', rotulo: 'Sobrinho' },
-                { grupo: 'mniece', form: 'hf_segundo_grau_comuns', prefixo: 'mniece', histPrefix: 'mniece', countField: 'm_nieces', checkField: 'fam_mem2', checkVal: '14', checkLabel: '14, Nieces', famMemGen: '14', rotulo: 'Sobrinha' },
-                // 2º Grau Paternos
-                { grupo: 'p_h_bro', form: 'hf_segundo_grau_paternos', prefixo: 'p_h_bro', histPrefix: 'p_h_bro', countField: 'p_h_bro', checkField: 'fam_mem3', checkVal: '11', checkLabel: '11, Paternal Half Brothers', famMemGen: '11', rotulo: 'Meio-Irmão Paterno' },
-                { grupo: 'p_h_sis', form: 'hf_segundo_grau_paternos', prefixo: 'p_h_sis', histPrefix: 'p_h_sis', countField: 'p_h_sis', countPrefix: 'p_h_sis', checkField: 'fam_mem3', checkVal: '10', checkLabel: '10, Paternal Half Sisters', famMemGen: '10', rotulo: 'Meia-Irmã Paterna' },
-                { grupo: 'puncle', form: 'hf_segundo_grau_paternos', prefixo: 'puncle', histPrefix: 'puncle', countField: 'p_uncles', checkField: 'fam_mem3', checkVal: '9', checkLabel: '9, Paternal uncles', famMemGen: '9', rotulo: 'Tio Paterno' },
-                { grupo: 'paunt', form: 'hf_segundo_grau_paternos', prefixo: 'paunt', histPrefix: 'paunt', countField: 'p_aunts', checkField: 'fam_mem3', checkVal: '8', checkLabel: '8, Paternal aunts', famMemGen: '8', rotulo: 'Tia Paterna' },
-                // 2º Grau Maternos
-                { grupo: 'm_h_bro', form: 'hf_segundo_grau_maternos', prefixo: 'm_h_bro', histPrefix: 'm_h_bro', countField: 'm_h_bro', checkField: 'fam_mem4', checkVal: '3', checkLabel: '3, Maternal Half Brothers', famMemGen: '3', rotulo: 'Meio-Irmão Materno' },
-                { grupo: 'm_h_sis', form: 'hf_segundo_grau_maternos', prefixo: 'm_h_sis', histPrefix: 'm_h_sis', countField: 'm_h_sis', checkField: 'fam_mem4', checkVal: '2', checkLabel: '2, Maternal Half Sisters', famMemGen: '2', rotulo: 'Meia-Irmã Materna' },
-                { grupo: 'muncle', form: 'hf_segundo_grau_maternos', prefixo: 'muncle', histPrefix: 'muncle', countField: 'm_uncles', checkField: 'fam_mem4', checkVal: '5', checkLabel: '5, Maternal uncles', famMemGen: '5', rotulo: 'Tio Materno' },
-                { grupo: 'maunt', form: 'hf_segundo_grau_maternos', prefixo: 'maunt', histPrefix: 'maunt', countField: 'm_aunts', checkField: 'fam_mem4', checkVal: '4', checkLabel: '4, Maternal aunts', famMemGen: '4', rotulo: 'Tia Materna' },
-                // 3º Grau Comuns
-                { grupo: 'gg_sons', form: 'hf_terceiro_grau_comuns', prefixo: 'gg_sons', histPrefix: 'gg_sons', countField: 'gg_sons', checkField: 'fam_mem_third1', checkVal: '1', checkLabel: '1, Great-grandson or Grandnephew', rotulo: 'Bisneto / Sobrinho-Neto' },
-                { grupo: 'gg_dghtr', form: 'hf_terceiro_grau_comuns', prefixo: 'gg_dghtr', histPrefix: 'gg_dghtr', countField: 'gg_dghtr', checkField: 'fam_mem_third1', checkVal: '0', checkLabel: '0, Great-granddaughter or Grandniece', rotulo: 'Bisneta / Sobrinha-Neta' },
-                // 3º Grau Paterno e Materno
-                { grupo: 'd3_p_male', form: 'hf_terceiro_grau_maternos_e_paternos', prefixo: 'd3_p_male', histPrefix: 'd3_p_male', countField: 'd3_p_male', checkField: 'fam_mem_third2', checkVal: '5', checkLabel: '5, Third-degree paternal male relative', rotulo: 'Parente Masculino de 3º Grau Paterno' },
-                { grupo: 'd3_p_female', form: 'hf_terceiro_grau_maternos_e_paternos', prefixo: 'd3_p_female', histPrefix: 'd3_p_female', countField: 'd3_p_female', checkField: 'fam_mem_third2', checkVal: '4', checkLabel: '4, Third-degree paternal female relative', rotulo: 'Parente Feminino de 3º Grau Paterno' },
-                { grupo: 'd3_m_male', form: 'hf_terceiro_grau_maternos_e_paternos', prefixo: 'd3_m_male', histPrefix: 'd3_m_male', countField: 'd3_m_male', checkField: 'fam_mem_third2', checkVal: '3', checkLabel: '3, Third-degree maternal male relative', rotulo: 'Parente Masculino de 3º Grau Materno' },
-                { grupo: 'd3_m_female', form: 'hf_terceiro_grau_maternos_e_paternos', prefixo: 'd3_m_female', histPrefix: 'd3_m_female', countField: 'd3_m_female', checkField: 'fam_mem_third2', checkVal: '2', checkLabel: '2, Third-degree maternal female relative', rotulo: 'Parente Feminino de 3º Grau Materno' }
-            ];
+            // Mapeamento dos grupos com seus metadados REDCap (fonte canônica: shared/schemas/redcap_contracts.json)
+            const dinamicConfigs = (_CONTRACTS && Array.isArray(_CONTRACTS.grupos_dinamicos_hf))
+                ? _CONTRACTS.grupos_dinamicos_hf
+                : [
+                    { grupo: 'bro', form: 'hf_primeiro_grau', prefixo: 'bro', histPrefix: 'bro', countField: 'f_bro', checkField: 'fam_mem1', checkVal: '1', checkLabel: '1, Full brothers', famMemGen: '1', rotulo: 'Irmão' },
+                    { grupo: 'sis', form: 'hf_primeiro_grau', prefixo: 'sis', histPrefix: 'sis', countField: 'f_sis', checkField: 'fam_mem1', checkVal: '0', checkLabel: '0, Full sisters', famMemGen: '0', rotulo: 'Irmã' },
+                    { grupo: 'son', form: 'hf_primeiro_grau', prefixo: 'sons', histPrefix: 'son', countField: 'b_sons', checkField: 'fam_mem1', checkVal: '7', checkLabel: '7, Blood-related sons', famMemGen: '7', rotulo: 'Filho' },
+                    { grupo: 'dghtr', form: 'hf_primeiro_grau', prefixo: 'dghtr', histPrefix: 'dghtr', countField: 'b_dghtr', checkField: 'fam_mem1', checkVal: '6', checkLabel: '6, Blood-related daughters', famMemGen: '6', rotulo: 'Filha' },
+                    { grupo: 'b_g_son', form: 'hf_segundo_grau_comuns', prefixo: 'g_son', histPrefix: 'b_g_son', countField: 'b_g_sons', checkField: 'fam_mem2', checkVal: '13', checkLabel: '13, Grandsons', famMemGen: '13', rotulo: 'Neto' },
+                    { grupo: 'b_g_dghtr', form: 'hf_segundo_grau_comuns', prefixo: 'g_dghtr', histPrefix: 'b_g_dghtr', countField: 'b_g_dghtr', checkField: 'fam_mem2', checkVal: '12', checkLabel: '12, Granddaughters', famMemGen: '12', rotulo: 'Neta' }
+                ];
 
             dinamicConfigs.forEach(cfg => {
                 const itens = grupos[cfg.grupo] || [];
@@ -714,7 +797,7 @@
                         if (!par || !Array.isArray(par.diags)) return 0;
                         return par.diags.filter(d => {
                             const nome = (d.tumor || '').trim().toLowerCase();
-                            const cod = (d.codigo || '').trim();
+                            const cod = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : '')).trim();
                             return cod !== 'HIST_DESC' && cod !== 'SEM_HIST' && nome !== 'histórico desconhecido' && nome !== 'sem histórico' && nome !== "don't know" && nome !== 'none listed';
                         }).length;
                     };
@@ -774,7 +857,7 @@
             const calib = this.calibrarTabela(parentes);
             const jsonStr = JSON.stringify(calib.payloadApi, null, 2);
             navigator.clipboard.writeText(jsonStr).then(() => {
-                alert('✅ Payload JSON do REDCap copiado com sucesso para a área de transferência!');
+                alert('Payload JSON do REDCap copiado com sucesso para a área de transferência!');
             }).catch(err => {
                 console.error('Erro ao copiar payload:', err);
                 prompt('Copie o payload JSON abaixo:', jsonStr);
@@ -787,7 +870,7 @@
         copiarTextoCalibrado: function(parentes) {
             const calib = this.calibrarTabela(parentes);
             navigator.clipboard.writeText(calib.textoCalibrado).then(() => {
-                alert('✅ Variáveis calibradas copiadas com sucesso no formato REDCap!');
+                alert('Variáveis calibradas copiadas com sucesso no formato REDCap!');
             }).catch(err => {
                 console.error('Erro ao copiar texto calibrado:', err);
                 prompt('Copie o texto calibrado abaixo:', calib.textoCalibrado);

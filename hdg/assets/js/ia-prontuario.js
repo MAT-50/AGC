@@ -1,6 +1,6 @@
 /**
  * AGC Analytics — Construtor de Heredogramas (Versão Estática GitHub Pages)
- * Compilado em: 2026-11-22 20:03:38
+ * Compilado em: 2026-12-05 22:06:23
  */
 window.AGC_BUILD_TARGET = 'github_pages';
 
@@ -1263,15 +1263,29 @@ ${prontuarioHigienizado}
                 estadoVital = "Vivo";
             }
 
-            // Diagnósticos uniformizados
+            // Diagnósticos uniformizados e calibrados com códigos oficiais REDCap
             let diagsLimpos = [];
+            const resolverFn = (typeof resolverDiagnosticoRedcap === "function") ? resolverDiagnosticoRedcap : null;
             if (Array.isArray(p.diags) && p.diags.length > 0) {
-                diagsLimpos = p.diags.map(d => ({
-                    tumor: d.tumor || "Sem histórico",
-                    idade: (d.idade !== undefined && d.idade !== null && !isNaN(d.idade)) ? Number(d.idade) : null
-                }));
+                diagsLimpos = p.diags.map(d => resolverFn
+                    ? resolverFn(d, sexo)
+                    : {
+                        tumor: d.tumor || "Sem histórico",
+                        idade: (d.idade !== undefined && d.idade !== null && !isNaN(d.idade)) ? Number(d.idade) : null
+                    }
+                );
             } else {
-                diagsLimpos = [{ tumor: "Sem histórico", idade: null }];
+                diagsLimpos = [resolverFn ? resolverFn({ tumor: "Sem histórico", idade: null }, sexo) : { tumor: "Sem histórico", idade: null }];
+            }
+
+            // Consolida status e history_code compatível com REDCap (0=Don't know, 1=None listed, 2=History)
+            const temTumorRealDiag = diagsLimpos.some(d => !d.isStatus && d.codigo !== "SEM_HIST" && d.codigo !== "HIST_DESC" && d.tumor !== "Sem histórico" && d.tumor !== "Histórico desconhecido");
+            let historyCode = "1";
+            if (temTumorRealDiag) {
+                diagsLimpos = diagsLimpos.filter(d => !d.isStatus && d.codigo !== "SEM_HIST" && d.codigo !== "HIST_DESC" && d.tumor !== "Sem histórico" && d.tumor !== "Histórico desconhecido");
+                historyCode = "2";
+            } else if (diagsLimpos.some(d => d.codigo === "HIST_DESC" || d.code === "HIST_DESC" || d.tumor === "Histórico desconhecido")) {
+                historyCode = "0";
             }
 
             // Exame Genético
@@ -1293,6 +1307,7 @@ ${prontuarioHigienizado}
                 estadoVital: estadoVital,
                 idadeMorte: (p.idadeMorte !== undefined && p.idadeMorte !== null && !isNaN(p.idadeMorte)) ? Number(p.idadeMorte) : null,
                 diags: diagsLimpos,
+                history_code: historyCode,
                 exameGenetico: exameGeneticoLimpo,
                 conflitoLinhagem: conflito
             });
@@ -1316,6 +1331,7 @@ ${prontuarioHigienizado}
         ];
 
         const sintetizados = [];
+        const resolverAnc = (typeof resolverDiagnosticoRedcap === "function") ? resolverDiagnosticoRedcap : null;
         ancestraisObrigatorios.forEach(anc => {
             if (!codigosPresentes.has(anc.codA)) {
                 parentesLimpos.push({
@@ -1328,7 +1344,8 @@ ${prontuarioHigienizado}
                     anoNasc: null,
                     estadoVital: anc.estadoVital,
                     idadeMorte: null,
-                    diags: [{ tumor: 'Histórico desconhecido', idade: null }],
+                    diags: [resolverAnc ? resolverAnc({ tumor: 'Histórico desconhecido', codigo: 'HIST_DESC', idade: null }, anc.sexo) : { tumor: 'Histórico desconhecido', codigo: 'HIST_DESC', code: 'HIST_DESC', isStatus: true, idade: null, outro: '', outroTexto: '' }],
+                    history_code: '0',
                     exameGenetico: { status: 'nao_realizado', gene: '', variante: '' },
                     conflitoLinhagem: null
                 });

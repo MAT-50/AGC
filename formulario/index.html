@@ -5,8 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AGC Analytics &mdash; Formul&aacute;rio Cl&iacute;nico de Oncogen&eacute;tica (FMRP-USP)</title>
     
-    <!-- Design System do Formul&aacute;rio -->
-    <link rel="stylesheet" href="assets/css/style.css?v=1794530460">
+    <!-- Design System Compartilhado (shared/) + Estilos Espec&iacute;ficos do Formul&aacute;rio -->
+    <link rel="stylesheet" href="assets/shared/css/agc-tokens.css?v=1796519182">
+    <link rel="stylesheet" href="assets/shared/css/pedigree-ui.css?v=1796519182">
+    <link rel="stylesheet" href="assets/css/style.css?v=1796519182">
+
+    <!-- Biblioteca de Exporta&ccedil;&atilde;o do Heredograma em PDF A4 Paisagem (Offline-First via shared/) -->
+    <script src="assets/shared/vendor/jspdf.umd.min.js"></script>
 
     <style>
         /* Combobox flutuante de parentesco */
@@ -273,12 +278,8 @@
         <header class="app-header">
             <div class="brand-section">
                 <h1>
-                    <svg width="26" height="26" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent);">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
-                        <path d="M2 12h20"></path>
-                    </svg>
-                    <span>AGC Analytics</span> &mdash; Formul&aacute;rio Cl&iacute;nico de Oncogen&eacute;tica
+                    <span class="agc-brand-badge"><svg class="agc-icon" width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg></span>
+                    <span>AGC Analytics</span> <span class="agc-module-sep">&mdash;</span> Formul&aacute;rio Cl&iacute;nico de Oncogen&eacute;tica
                 </h1>
                 <p>Ambulat&oacute;rio de Aconselhamento Gen&eacute;tico do C&acirc;ncer &bull; FMRP-USP / HCFMRP-USP</p>
             </div>
@@ -334,17 +335,17 @@
                 
 
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-exportar-csv-redcap" title="Exportar Paciente Atual em CSV Oficial (5.098 Colunas REDCap)">
-                    &#128228; Exportar CSV REDCap
+                    <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg> Exportar CSV REDCap
                 </button>
 
                 
 
                 <button type="button" class="btn btn-secondary btn-sm" onclick="FormularioClinico.trocarAba('tab-mascara')">
-                    &#128203; M&aacute;scara HC
+                    <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg> M&aacute;scara HC
                 </button>
 
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-tags" onclick="FormularioClinico.alternarTagsRedcap()" title="Mostrar ou Ocultar Nomes T&eacute;cnicos dos Campos REDCap">
-                    &#127991;&#65039; Tags REDCap
+                    <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"></path><path d="M7 7h.01"></path></svg> Tags REDCap
                 </button>
             </div>
         </section>
@@ -352,24 +353,27 @@
         <!-- BARRA DE NAVEGA&Ccedil;&Atilde;O DAS 5 ABAS CL&Iacute;NICAS -->
         <nav class="form-tabs-bar">
             <button type="button" class="form-tab-btn is-active" data-tab="tab-identificacao">
-                &#128100; 1. Identifica&ccedil;&atilde;o &amp; Demografia
+                <svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg> 1. Identifica&ccedil;&atilde;o &amp; Demografia
             </button>
             <button type="button" class="form-tab-btn" data-tab="tab-molecular">
-                &#128300; 2. Exame Molecular
+                <svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18h8"></path><path d="M3 22h18"></path><path d="M14 22a7 7 0 1 0 0-14h-1"></path><path d="M9 14h2"></path><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"></path><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"></path></svg> 2. Exame Molecular
                 <span class="form-tab-badge" id="count-tab-variantes" style="display:none;">0</span>
             </button>
             <button type="button" class="form-tab-btn" data-tab="tab-historia-pessoal">
-                &#129658; 3. Hist&oacute;ria Pessoal &amp; Tumores/Les&otilde;es
+                <svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"></path><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"></path><circle cx="20" cy="10" r="2"></circle></svg> 3. Hist&oacute;ria Pessoal &amp; Tumores/Les&otilde;es
             </button>
             <button type="button" class="form-tab-btn" data-tab="tab-historia-familiar">
-                &#127795; 4. Hist&oacute;ria Familiar (Parentes)
+                <svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg> 4. Hist&oacute;ria Familiar (Parentes)
                 <span class="form-tab-badge" id="count-tab-parentes">10</span>
             </button>
             <button type="button" class="form-tab-btn" data-tab="tab-criterios">
-                &#9878;&#65039; 5. Crit&eacute;rios de Testagem (CDSS)
+                <svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="M7 21h10"></path><path d="M12 3v18"></path><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"></path></svg> 5. Crit&eacute;rios de Testagem (CDSS)
             </button>
             <button type="button" class="form-tab-btn" data-tab="tab-mascara">
-                &#128203; M&aacute;scara de Prontu&aacute;rio
+                <svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg> M&aacute;scara de Prontu&aacute;rio
+            </button>
+            <button type="button" class="form-tab-btn" data-tab="tab-heredograma">
+                <svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> Ver heredograma
             </button>
         </nav>
 
@@ -380,7 +384,7 @@
             <div class="clinical-card">
                 <div class="clinical-card-header">
                     <div class="clinical-card-title">
-                        &#128100; Identifica&ccedil;&atilde;o do Paciente (Probando)
+                        <svg class="agc-icon agc-icon-accent" width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg> Identifica&ccedil;&atilde;o do Paciente (Probando)
                     </div>
                     <span class="field-redcap-tag">Instrumento: identificao (9 campos)</span>
                 </div>
@@ -392,7 +396,7 @@
                         
                         <!-- SUBGRUPO 1: DADOS PESSOAIS & CIVIS -->
                         <div class="form-subgroup-title">
-                            &#128100; 1.1 Dados Pessoais &amp; Civis do Probando
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg> 1.1 Dados Pessoais &amp; Civis do Probando
                         </div>
 
                         <div class="form-group">
@@ -446,7 +450,7 @@
 
                         <!-- SUBGRUPO 2: REGISTROS INSTITUCIONAIS HC / AGC -->
                         <div class="form-subgroup-title">
-                            &#127973; 1.2 Registros Hospitalares &amp; Ambulatoriais
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v4"></path><path d="M14 14h-4"></path><path d="M14 18h-4"></path><path d="M14 8h-4"></path><path d="M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2"></path><path d="M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18"></path></svg> 1.2 Registros Hospitalares &amp; Ambulatoriais
                         </div>
 
                         <div class="form-group" id="container-field-registrohc">
@@ -459,13 +463,13 @@
                             </div>
                             <div id="alerta-duplicidade-hc" class="hc-alerta-box" style="display: none;">
                                 <div class="hc-alerta-header">
-                                    <span>&#9888;&#65039;</span>
+                                    <span><svg class="agc-icon agc-icon-warning" width="16" height="16" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span>
                                     <span>Aten&ccedil;&atilde;o: Registro HC j&aacute; cadastrado no REDCap!</span>
                                 </div>
                                 <div class="hc-alerta-detalhes" id="alerta-duplicidade-hc-detalhes"></div>
                                 <div id="alerta-duplicidade-hc-acoes" style="display: none;">
                                     <button type="button" class="btn-carregar-paciente-hc" id="btn-carregar-paciente-hc">
-                                        &#128229; Carregar dados deste paciente no formul&aacute;rio
+                                        <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg> Carregar dados deste paciente no formul&aacute;rio
                                     </button>
                                 </div>
                             </div>
@@ -486,7 +490,7 @@
             <div class="clinical-card">
                 <div class="clinical-card-header">
                     <div class="clinical-card-title">
-                        &#127757; Perfil Demogr&aacute;fico, Proced&ecirc;ncia &amp; Medidas Antropom&eacute;tricas
+                        <svg class="agc-icon agc-icon-accent" width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg> Perfil Demogr&aacute;fico, Proced&ecirc;ncia &amp; Medidas Antropom&eacute;tricas
                     </div>
                     <span class="field-redcap-tag">Instrumento: demografia (18 campos)</span>
                 </div>
@@ -495,7 +499,7 @@
                         
                         <!-- SUBGRUPO 1: CARACTER&Iacute;STICAS SOCIODEMOGR&Aacute;FICAS -->
                         <div class="form-subgroup-title">
-                            &#128203; 2.1 Caracter&iacute;sticas Sociodemogr&aacute;ficas &amp; Ancestralidade
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg> 2.1 Caracter&iacute;sticas Sociodemogr&aacute;ficas &amp; Ancestralidade
                         </div>
 
                         <div class="form-group">
@@ -563,7 +567,7 @@
                             </label>
                             <div class="checkbox-pills-group" style="margin-top:4px;">
                                 <label class="checkbox-pill-label">
-                                    <input type="checkbox" id="field-ashkenazi" data-redcap-field="ances_relev" data-code="1" value="1"> &#10017;&#65039; Judaica Ashkenazi [1]
+                                    <input type="checkbox" id="field-ashkenazi" data-redcap-field="ances_relev" data-code="1" value="1"> Judaica Ashkenazi [1]
                                 </label>
                                 <label class="checkbox-pill-label">
                                     <input type="checkbox" id="field-outras-ances-cb" data-redcap-field="ances_relev" data-code="2" value="2"> Outra Ancestralidade [2]
@@ -580,7 +584,7 @@
 
                         <!-- SUBGRUPO 2: GEOGRAFIA & ASCEND&Ecirc;NCIA FAMILIAR -->
                         <div class="form-subgroup-title">
-                            &#128506;&#65039; 2.2 Origem Geogr&aacute;fica &amp; Ascend&ecirc;ncia Familiar
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg> 2.2 Origem Geogr&aacute;fica &amp; Ascend&ecirc;ncia Familiar
                         </div>
 
                         <div class="form-group">
@@ -677,7 +681,7 @@
 
                         <!-- SUBGRUPO 3: ANTROPOMETRIA & MEDIDAS F&Iacute;SICAS -->
                         <div class="form-subgroup-title">
-                            &#128207; 2.3 Antropometria &amp; Medidas F&iacute;sicas
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"></path><path d="m14.5 12.5 2-2"></path><path d="m11.5 9.5 2-2"></path><path d="m8.5 6.5 2-2"></path><path d="m17.5 15.5 2-2"></path></svg> 2.3 Antropometria &amp; Medidas F&iacute;sicas
                         </div>
 
                         <div class="form-group">
@@ -751,7 +755,7 @@
 
                 <div class="redcap-status-actions">
                     <button type="button" class="btn btn-secondary btn-sm" onclick="FormularioClinico.salvarRascunho(true)" title="Salvar rascunho dos dados atuais no navegador">
-                        &#128190; Salvar Rascunho
+                        <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Salvar Rascunho
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" onclick="FormularioClinico.trocarAba('tab-molecular')" title="Avan&ccedil;ar para o pr&oacute;ximo instrumento">
                         Avan&ccedil;ar para Exame Molecular &#10132;
@@ -771,7 +775,7 @@
             <div class="clinical-card">
                 <div class="clinical-card-header">
                     <div class="clinical-card-title">
-                        &#128300; Testagem Gen&eacute;tica &amp; Variantes Reportadas
+                        <svg class="agc-icon agc-icon-accent" width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18h8"></path><path d="M3 22h18"></path><path d="M14 22a7 7 0 1 0 0-14h-1"></path><path d="M9 14h2"></path><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"></path><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"></path></svg> Testagem Gen&eacute;tica &amp; Variantes Reportadas
                     </div>
                     <span class="field-redcap-tag">Instrumento: exame_molecular (67 campos)</span>
                 </div>
@@ -780,7 +784,7 @@
                         
                         <!-- SUBGRUPO 1: STATUS DO EXAME -->
                         <div class="form-subgroup-title">
-                            &#128300; 2.1 Status da Testagem Molecular
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18h8"></path><path d="M3 22h18"></path><path d="M14 22a7 7 0 1 0 0-14h-1"></path><path d="M9 14h2"></path><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"></path><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"></path></svg> 2.1 Status da Testagem Molecular
                         </div>
 
                         <div class="form-group">
@@ -826,13 +830,13 @@
                     <div id="container-variantes-moleculares" data-branching-rule="[realizou_algum_exame_molec] == '1' &amp;&amp; [resultado] == '1'" style="margin-top:16px; display:none;">
                         
                         <div class="form-subgroup-title" style="margin-bottom:12px;">
-                            &#129516; 2.2 Variantes Moleculares Identificadas (At&eacute; 6 Variantes)
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> 2.2 Variantes Moleculares Identificadas (At&eacute; 6 Variantes)
                         </div>
 
                                                 <div class="variant-mol-card" id="card-variante-1" data-variant-index="1" data-branching-rule="[realizou_algum_exame_molec] == '1' &amp;&amp; [resultado] == '1' &amp;&amp; [n_variantes] &gt;= '1'" style="">
                             <div class="variant-mol-header">
                                 <div class="variant-mol-title">
-                                    &#129516; Variante Molecular #1 <span class="field-redcap-tag" data-redcap-field="variante1">[variante1]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> Variante Molecular #1 <span class="field-redcap-tag" data-redcap-field="variante1">[variante1]</span>
                                 </div>
                                 <span class="branching-panel-badge">HGVS &amp; ACMG</span>
                             </div>
@@ -950,7 +954,7 @@
                                                 <div class="variant-mol-card" id="card-variante-2" data-variant-index="2" data-branching-rule="[realizou_algum_exame_molec] == '1' &amp;&amp; [resultado] == '1' &amp;&amp; [n_variantes] &gt;= '2'" style="display:none;">
                             <div class="variant-mol-header">
                                 <div class="variant-mol-title">
-                                    &#129516; Variante Molecular #2 <span class="field-redcap-tag" data-redcap-field="variante2">[variante2]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> Variante Molecular #2 <span class="field-redcap-tag" data-redcap-field="variante2">[variante2]</span>
                                 </div>
                                 <span class="branching-panel-badge">HGVS &amp; ACMG</span>
                             </div>
@@ -1068,7 +1072,7 @@
                                                 <div class="variant-mol-card" id="card-variante-3" data-variant-index="3" data-branching-rule="[realizou_algum_exame_molec] == '1' &amp;&amp; [resultado] == '1' &amp;&amp; [n_variantes] &gt;= '3'" style="display:none;">
                             <div class="variant-mol-header">
                                 <div class="variant-mol-title">
-                                    &#129516; Variante Molecular #3 <span class="field-redcap-tag" data-redcap-field="variante3">[variante3]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> Variante Molecular #3 <span class="field-redcap-tag" data-redcap-field="variante3">[variante3]</span>
                                 </div>
                                 <span class="branching-panel-badge">HGVS &amp; ACMG</span>
                             </div>
@@ -1186,7 +1190,7 @@
                                                 <div class="variant-mol-card" id="card-variante-4" data-variant-index="4" data-branching-rule="[realizou_algum_exame_molec] == '1' &amp;&amp; [resultado] == '1' &amp;&amp; [n_variantes] &gt;= '4'" style="display:none;">
                             <div class="variant-mol-header">
                                 <div class="variant-mol-title">
-                                    &#129516; Variante Molecular #4 <span class="field-redcap-tag" data-redcap-field="variante4">[variante4]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> Variante Molecular #4 <span class="field-redcap-tag" data-redcap-field="variante4">[variante4]</span>
                                 </div>
                                 <span class="branching-panel-badge">HGVS &amp; ACMG</span>
                             </div>
@@ -1304,7 +1308,7 @@
                                                 <div class="variant-mol-card" id="card-variante-5" data-variant-index="5" data-branching-rule="[realizou_algum_exame_molec] == '1' &amp;&amp; [resultado] == '1' &amp;&amp; [n_variantes] &gt;= '5'" style="display:none;">
                             <div class="variant-mol-header">
                                 <div class="variant-mol-title">
-                                    &#129516; Variante Molecular #5 <span class="field-redcap-tag" data-redcap-field="variante5">[variante5]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> Variante Molecular #5 <span class="field-redcap-tag" data-redcap-field="variante5">[variante5]</span>
                                 </div>
                                 <span class="branching-panel-badge">HGVS &amp; ACMG</span>
                             </div>
@@ -1422,7 +1426,7 @@
                                                 <div class="variant-mol-card" id="card-variante-6" data-variant-index="6" data-branching-rule="[realizou_algum_exame_molec] == '1' &amp;&amp; [resultado] == '1' &amp;&amp; [n_variantes] &gt;= '6'" style="display:none;">
                             <div class="variant-mol-header">
                                 <div class="variant-mol-title">
-                                    &#129516; Variante Molecular #6 <span class="field-redcap-tag" data-redcap-field="variante6">[variante6]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> Variante Molecular #6 <span class="field-redcap-tag" data-redcap-field="variante6">[variante6]</span>
                                 </div>
                                 <span class="branching-panel-badge">HGVS &amp; ACMG</span>
                             </div>
@@ -1544,7 +1548,7 @@
                     <div class="clinical-card" data-branching-rule="[realizou_algum_exame_molec] == '1'" style="margin-top:18px; margin-bottom:0; display:none;">
                         <div class="clinical-card-header" style="padding:10px 16px;">
                             <div class="clinical-card-title" style="font-size:13px;">
-                                &#128203; Metodologia, Pain&eacute;is &amp; CNVs
+                                <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg> Metodologia, Pain&eacute;is &amp; CNVs
                             </div>
                             <span class="field-redcap-tag">Instrumento: exame_molecular</span>
                         </div>
@@ -1646,7 +1650,7 @@
                             <!-- Campos adicionais de zigosidade (Subgrupo condicional a genes recessivos) -->
                             <div id="subgroup-zigosidade" data-branching-rule="[gene1] == '30' || [gene2] == '30' || [gene3] == '30' || [gene4] == '30' || [gene5] == '30' || [gene6] == '30' || [gene1] == '6' || [gene2] == '6' || [gene3] == '6' || [gene4] == '6' || [gene5] == '6' || [gene6] == '6' || [gene1] == '32' || [gene2] == '32' || [gene3] == '32' || [gene4] == '32' || [gene5] == '32' || [gene6] == '32' || [gene1] == '27' || [gene2] == '27' || [gene3] == '27' || [gene4] == '27' || [gene5] == '27' || [gene6] == '27' || [gene1] == '34' || [gene2] == '34' || [gene3] == '34' || [gene4] == '34' || [gene5] == '34' || [gene6] == '34'" style="display:none; margin-top:16px;">
                                 <div class="form-subgroup-title">
-                                    &#129516; 2.3 Status de Zigosidade (Genes Recessivos)
+                                    <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> 2.3 Status de Zigosidade (Genes Recessivos)
                                 </div>
                                 <div class="form-grid grid-cols-2" style="margin-top:8px;">
                                     <div class="form-group" data-branching-rule="[gene1] == '30' || [gene2] == '30' || [gene3] == '30' || [gene4] == '30' || [gene5] == '30' || [gene6] == '30'" style="display:none;">
@@ -1706,7 +1710,7 @@
 
                     <!-- SUBGRUPO 2.4: OBSERVA&Ccedil;&Otilde;ES SOBRE O EXAME MOLECULAR (SEMPRE VIS&Iacute;VEL CONFORME REDCAP) -->
                     <div class="form-subgroup-title" style="margin-top:18px;">
-                        &#128221; 2.4 Observa&ccedil;&otilde;es sobre o Exame Molecular
+                        <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg> 2.4 Observa&ccedil;&otilde;es sobre o Exame Molecular
                     </div>
 
                     <div class="form-group" style="margin-top:10px;">
@@ -1747,7 +1751,7 @@
 
                 <div class="redcap-status-actions">
                     <button type="button" class="btn btn-secondary btn-sm" onclick="FormularioClinico.salvarRascunho(true)" title="Salvar rascunho dos dados atuais no navegador">
-                        &#128190; Salvar Rascunho
+                        <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Salvar Rascunho
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" onclick="FormularioClinico.trocarAba('tab-historia-pessoal')" title="Avan&ccedil;ar para o pr&oacute;ximo instrumento">
                         Avan&ccedil;ar para Hist&oacute;ria Pessoal &#10132;
@@ -1769,7 +1773,7 @@
             <div class="clinical-card">
                 <div class="clinical-card-header">
                     <div class="clinical-card-title">
-                        &#129658; Motivo da Consulta &amp; Hist&oacute;rico Cl&iacute;nico Geral
+                        <svg class="agc-icon agc-icon-accent" width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"></path><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"></path><circle cx="20" cy="10" r="2"></circle></svg> Motivo da Consulta &amp; Hist&oacute;rico Cl&iacute;nico Geral
                     </div>
                     <span class="field-redcap-tag">Instrumento: histria_pessoal (70 campos)</span>
                 </div>
@@ -1778,14 +1782,14 @@
                         
                         <!-- SUBGRUPO 1: MOTIVO DA CONSULTA -->
                         <div class="form-subgroup-title">
-                            &#129658; 3.1 Motivo da Consulta &amp; Encaminhamento AGC
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"></path><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"></path><circle cx="20" cy="10" r="2"></circle></svg> 3.1 Motivo da Consulta &amp; Encaminhamento AGC
                         </div>
 
                         <div class="form-group" style="max-width: 320px;">
                             <label class="form-label" for="field-data-consulta">
                                 Data da Primeira Consulta na Gen&eacute;tica <span class="field-redcap-tag">[data_primeira_consulta_agc]</span>
                             </label>
-                            <input type="text" id="field-data-consulta" data-redcap-field="data_primeira_consulta_agc" class="form-control date-masked-input" placeholder="DD/MM/AAAA" maxlength="10" value="12/11/2026">
+                            <input type="text" id="field-data-consulta" data-redcap-field="data_primeira_consulta_agc" class="form-control date-masked-input" placeholder="DD/MM/AAAA" maxlength="10" value="05/12/2026">
                         </div>
 
                         <div class="form-group col-span-2">
@@ -1828,7 +1832,7 @@
 
                         <!-- SUBGRUPO 2: STATUS VITAL & SEGUIMENTO -->
                         <div class="form-subgroup-title">
-                            &#128202; 3.2 Status Vital &amp; Acompanhamento
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"></path></svg> 3.2 Status Vital &amp; Acompanhamento
                         </div>
 
                         <div class="form-group">
@@ -1855,7 +1859,7 @@
 
                         <!-- SUBGRUPO 3: H&Aacute;BITOS DE VIDA & EXPOSI&Ccedil;&Otilde;ES -->
                         <div class="form-subgroup-title">
-                            &#128684; 3.3 H&aacute;bitos de Vida &amp; Exposi&ccedil;&otilde;es
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"></path><path d="M9.6 4.6A2 2 0 1 1 11 8H2"></path><path d="M12.6 19.4A2 2 0 1 0 14 16H2"></path></svg> 3.3 H&aacute;bitos de Vida &amp; Exposi&ccedil;&otilde;es
                         </div>
 
                         <div class="form-group">
@@ -1915,7 +1919,7 @@
 
                         <!-- SUBGRUPO 4: DIAGN&Oacute;STICOS SINDR&Ocirc;MICOS -->
                         <div class="form-subgroup-title">
-                            &#129516; 3.4 Diagn&oacute;sticos Sindr&ocirc;micos (Confirmados e Suspeitos)
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> 3.4 Diagn&oacute;sticos Sindr&ocirc;micos (Confirmados e Suspeitos)
                         </div>
 
                         <div class="form-group col-span-2">
@@ -1925,7 +1929,7 @@
                                 <div class="dx-sindromicos-box">
                                     <div class="dx-box-header-conf">
                                         <div style="font-size:13px; font-weight:700; color:#15803d; display:flex; align-items:center; gap:6px;">
-                                            <span>&#9989; Diagn&oacute;sticos confirmados</span>
+                                            <span><svg class="agc-icon agc-icon-success" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg> Diagn&oacute;sticos confirmados</span>
                                         </div>
                                         <span class="field-redcap-tag">[dx_conf]</span>
                                     </div>
@@ -2001,7 +2005,7 @@
                                 <div class="dx-sindromicos-box">
                                     <div class="dx-box-header-sus">
                                         <div style="font-size:13px; font-weight:700; color:#a16207; display:flex; align-items:center; gap:6px;">
-                                            <span>&#128993; Diagn&oacute;sticos suspeitos</span>
+                                            <span><svg class="agc-icon agc-icon-warning" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3.5" fill="currentColor"></circle></svg> Diagn&oacute;sticos suspeitos</span>
                                         </div>
                                         <span class="field-redcap-tag">[dx_sus]</span>
                                     </div>
@@ -2078,7 +2082,7 @@
 
                         <!-- SUBGRUPO 5: INFORMA&Ccedil;&Otilde;ES ADICIONAIS -->
                         <div class="form-subgroup-title">
-                            &#128221; 3.5 Informa&ccedil;&otilde;es Adicionais sobre Hist&oacute;ria Pessoal
+                            <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><line x1="10" y1="9" x2="8" y2="9"></line></svg> 3.5 Informa&ccedil;&otilde;es Adicionais sobre Hist&oacute;ria Pessoal
                         </div>
 
                         <div class="form-group col-span-2">
@@ -2096,7 +2100,7 @@
             <div class="clinical-card">
                 <div class="clinical-card-header">
                     <div class="clinical-card-title">
-                        &#127895;&#65039; Apresenta&ccedil;&otilde;es Cl&iacute;nicas do Probando (Hist&oacute;ria Pessoal)
+                        <svg class="agc-icon agc-icon-accent" width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> Apresenta&ccedil;&otilde;es Cl&iacute;nicas do Probando (Hist&oacute;ria Pessoal)
                     </div>
                     <div style="display:flex; align-items:center; gap:8px;">
                         <label for="field-n-primarios" style="font-size:12px; font-weight:700; color:var(--text-muted);">Qtd Apresenta&ccedil;&otilde;es:</label>
@@ -2117,7 +2121,7 @@
                                                 <div class="tumor-proband-card" id="card-primario-1" data-primary-index="1" data-branching-rule="[n_primarios] &gt;= '1'" style="">
                             <div class="tumor-proband-header">
                                 <div class="tumor-proband-title">
-                                    &#128313; Apresenta&ccedil;&atilde;o Cl&iacute;nica #1 <span class="field-redcap-tag" data-redcap-field="tumor_1">[tumor_1]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3.5" fill="currentColor"></circle></svg> Apresenta&ccedil;&atilde;o Cl&iacute;nica #1 <span class="field-redcap-tag" data-redcap-field="tumor_1">[tumor_1]</span>
                                 </div>
                                 <span class="branching-panel-badge">Probando</span>
                             </div>
@@ -2276,7 +2280,7 @@
                                                 <div class="tumor-proband-card" id="card-primario-2" data-primary-index="2" data-branching-rule="[n_primarios] &gt;= '2'" style="display:none;">
                             <div class="tumor-proband-header">
                                 <div class="tumor-proband-title">
-                                    &#128313; Apresenta&ccedil;&atilde;o Cl&iacute;nica #2 <span class="field-redcap-tag" data-redcap-field="tumor_2">[tumor_2]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3.5" fill="currentColor"></circle></svg> Apresenta&ccedil;&atilde;o Cl&iacute;nica #2 <span class="field-redcap-tag" data-redcap-field="tumor_2">[tumor_2]</span>
                                 </div>
                                 <span class="branching-panel-badge">Probando</span>
                             </div>
@@ -2435,7 +2439,7 @@
                                                 <div class="tumor-proband-card" id="card-primario-3" data-primary-index="3" data-branching-rule="[n_primarios] &gt;= '3'" style="display:none;">
                             <div class="tumor-proband-header">
                                 <div class="tumor-proband-title">
-                                    &#128313; Apresenta&ccedil;&atilde;o Cl&iacute;nica #3 <span class="field-redcap-tag" data-redcap-field="tumor_3">[tumor_3]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3.5" fill="currentColor"></circle></svg> Apresenta&ccedil;&atilde;o Cl&iacute;nica #3 <span class="field-redcap-tag" data-redcap-field="tumor_3">[tumor_3]</span>
                                 </div>
                                 <span class="branching-panel-badge">Probando</span>
                             </div>
@@ -2594,7 +2598,7 @@
                                                 <div class="tumor-proband-card" id="card-primario-4" data-primary-index="4" data-branching-rule="[n_primarios] &gt;= '4'" style="display:none;">
                             <div class="tumor-proband-header">
                                 <div class="tumor-proband-title">
-                                    &#128313; Apresenta&ccedil;&atilde;o Cl&iacute;nica #4 <span class="field-redcap-tag" data-redcap-field="tumor_4">[tumor_4]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3.5" fill="currentColor"></circle></svg> Apresenta&ccedil;&atilde;o Cl&iacute;nica #4 <span class="field-redcap-tag" data-redcap-field="tumor_4">[tumor_4]</span>
                                 </div>
                                 <span class="branching-panel-badge">Probando</span>
                             </div>
@@ -2753,7 +2757,7 @@
                                                 <div class="tumor-proband-card" id="card-primario-5" data-primary-index="5" data-branching-rule="[n_primarios] &gt;= '5'" style="display:none;">
                             <div class="tumor-proband-header">
                                 <div class="tumor-proband-title">
-                                    &#128313; Apresenta&ccedil;&atilde;o Cl&iacute;nica #5 <span class="field-redcap-tag" data-redcap-field="tumor_5">[tumor_5]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3.5" fill="currentColor"></circle></svg> Apresenta&ccedil;&atilde;o Cl&iacute;nica #5 <span class="field-redcap-tag" data-redcap-field="tumor_5">[tumor_5]</span>
                                 </div>
                                 <span class="branching-panel-badge">Probando</span>
                             </div>
@@ -2912,7 +2916,7 @@
                                                 <div class="tumor-proband-card" id="card-primario-6" data-primary-index="6" data-branching-rule="[n_primarios] &gt;= '6'" style="display:none;">
                             <div class="tumor-proband-header">
                                 <div class="tumor-proband-title">
-                                    &#128313; Apresenta&ccedil;&atilde;o Cl&iacute;nica #6 <span class="field-redcap-tag" data-redcap-field="tumor_6">[tumor_6]</span>
+                                    <svg class="agc-icon agc-icon-accent" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3.5" fill="currentColor"></circle></svg> Apresenta&ccedil;&atilde;o Cl&iacute;nica #6 <span class="field-redcap-tag" data-redcap-field="tumor_6">[tumor_6]</span>
                                 </div>
                                 <span class="branching-panel-badge">Probando</span>
                             </div>
@@ -3078,7 +3082,7 @@
                     <div class="branching-panel" id="panel-branching-mama" data-branching-rule="[primario_1] == '16' || [primario_2] == '16' || [primario_3] == '16' || [primario_4] == '16' || [primario_5] == '16' || [primario_6] == '16'" style="display:none;">
                         <div class="branching-panel-header">
                             <div class="branching-panel-title">
-                                &#127895;&#65039; Detalhes Especializados: C&acirc;ncer de Mama
+                                <svg class="agc-icon agc-icon-accent" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> Detalhes Especializados: C&acirc;ncer de Mama
                             </div>
                             <span class="branching-panel-badge">REDCap: tumores_e_leses</span>
                         </div>
@@ -3215,7 +3219,7 @@
                     <!-- 2. C&Acirc;NCER DE ENDOM&Eacute;TRIO (C&oacute;digo 9) -->
                     <div class="branching-panel" id="panel-branching-endometrio" data-branching-rule="[primario_1] == '9' || [primario_2] == '9' || [primario_3] == '9' || [primario_4] == '9' || [primario_5] == '9' || [primario_6] == '9'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer de Endom&eacute;trio (Histologia)</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer de Endom&eacute;trio (Histologia)</div>
                             <span class="branching-panel-badge">[endometrio_tipo]</span>
                         </div>
                         <div class="form-group">
@@ -3233,7 +3237,7 @@
                     <!-- 3. C&Acirc;NCER DE TIREOIDE (C&oacute;digo 36) -->
                     <div class="branching-panel" id="panel-branching-tireoide" data-branching-rule="[primario_1] == '36' || [primario_2] == '36' || [primario_3] == '36' || [primario_4] == '36' || [primario_5] == '36' || [primario_6] == '36'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer de Tireoide (Histologia)</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer de Tireoide (Histologia)</div>
                             <span class="branching-panel-badge">[tireoide_tipo]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3266,7 +3270,7 @@
                     <!-- 4. C&Acirc;NCER DE RIM (C&oacute;digo 31) -->
                     <div class="branching-panel" id="panel-branching-rim" data-branching-rule="[primario_1] == '31' || [primario_2] == '31' || [primario_3] == '31' || [primario_4] == '31' || [primario_5] == '31' || [primario_6] == '31'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer Renal (Histologia &amp; Multifocalidade)</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer Renal (Histologia &amp; Multifocalidade)</div>
                             <span class="branching-panel-badge">[rim_tipo]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3307,7 +3311,7 @@
                     <!-- 5. C&Acirc;NCER DE OV&Aacute;RIO (C&oacute;digo 23) -->
                     <div class="branching-panel" id="panel-branching-ovario" data-branching-rule="[primario_1] == '23' || [primario_2] == '23' || [primario_3] == '23' || [primario_4] == '23' || [primario_5] == '23' || [primario_6] == '23'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer de Ov&aacute;rio (Subtipo)</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer de Ov&aacute;rio (Subtipo)</div>
                             <span class="branching-panel-badge">[ovario_grupo]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3350,7 +3354,7 @@
                     <!-- 6. C&Acirc;NCER DE PR&Oacute;STATA (C&oacute;digo 28) -->
                     <div class="branching-panel" id="panel-branching-prostata" data-branching-rule="[primario_1] == '28' || [primario_2] == '28' || [primario_3] == '28' || [primario_4] == '28' || [primario_5] == '28' || [primario_6] == '28'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer de Pr&oacute;stata (Est&aacute;gio &amp; Risco NCCN)</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer de Pr&oacute;stata (Est&aacute;gio &amp; Risco NCCN)</div>
                             <span class="branching-panel-badge">[prostata_risco]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3390,7 +3394,7 @@
                     <!-- 7. SARCOMAS (C&oacute;digos 44, 42) -->
                     <div class="branching-panel" id="panel-branching-sarcoma" data-branching-rule="[primario_1] == '44' || [primario_2] == '44' || [primario_3] == '44' || [primario_4] == '44' || [primario_5] == '44' || [primario_6] == '44' || [primario_1] == '42' || [primario_2] == '42'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; Sarcomas de Partes Moles &amp; &Oacute;sseos</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> Sarcomas de Partes Moles &amp; &Oacute;sseos</div>
                             <span class="branching-panel-badge">[sarcoma_tipo]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3429,7 +3433,7 @@
                     <!-- 8. SISTEMA NERVOSO CENTRAL (C&oacute;digo 33) -->
                     <div class="branching-panel" id="panel-branching-snc" data-branching-rule="[primario_1] == '33' || [primario_2] == '33' || [primario_3] == '33' || [primario_4] == '33' || [primario_5] == '33' || [primario_6] == '33'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#129504; Tumores do Sistema Nervoso Central</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"></path><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"></path></svg> Tumores do Sistema Nervoso Central</div>
                             <span class="branching-panel-badge">[tumor_snc_tipo]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3470,7 +3474,7 @@
                     <!-- 9. ADRENAL (C&oacute;digo 1) -->
                     <div class="branching-panel" id="panel-branching-adrenal" data-branching-rule="[primario_1] == '1' || [primario_2] == '1' || [primario_3] == '1' || [primario_4] == '1' || [primario_5] == '1' || [primario_6] == '1'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; Neoplasia de Adrenal</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> Neoplasia de Adrenal</div>
                             <span class="branching-panel-badge">[adrenal_tipo]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3499,7 +3503,7 @@
                     <!-- 10. EST&Ocirc;MAGO (C&oacute;digo 11) -->
                     <div class="branching-panel" id="panel-branching-estomago" data-branching-rule="[primario_1] == '11' || [primario_2] == '11' || [primario_3] == '11' || [primario_4] == '11' || [primario_5] == '11' || [primario_6] == '11'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer G&aacute;strico (Histologia Lauren)</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer G&aacute;strico (Histologia Lauren)</div>
                             <span class="branching-panel-badge">[estomago_tipo]</span>
                         </div>
                         <div class="form-group">
@@ -3517,7 +3521,7 @@
                     <!-- 11. LES&Otilde;ES CUT&Acirc;NEAS & S&Iacute;NDROMES PHTS/COWDEN/POLIPOSES -->
                     <div class="branching-panel" id="panel-branching-cowden-lesoes" data-branching-rule="[primario_1] == '123' || [primario_2] == '123' || [primario_3] == '123' || [primario_4] == '123' || [primario_5] == '123' || [primario_6] == '123' || [primario_1] == '115' || [primario_2] == '115' || [primario_3] == '115' || [primario_4] == '115' || [primario_5] == '115' || [primario_6] == '115' || [primario_1] == '118' || [primario_2] == '118' || [primario_3] == '118' || [primario_4] == '118' || [primario_5] == '118' || [primario_6] == '118' || [primario_1] == '113' || [primario_2] == '113' || [primario_3] == '113' || [primario_4] == '113' || [primario_5] == '113' || [primario_6] == '113' || [primario_1] == '119' || [primario_2] == '119' || [primario_3] == '119' || [primario_4] == '119' || [primario_5] == '119' || [primario_6] == '119' || [primario_1] == '222' || [primario_2] == '222' || [primario_3] == '222' || [primario_4] == '222' || [primario_5] == '222' || [primario_6] == '222' || [primario_1] == '221' || [primario_2] == '221' || [primario_3] == '221' || [primario_4] == '221' || [primario_5] == '221' || [primario_6] == '221' || [primario_1] == '210' || [primario_2] == '210' || [primario_3] == '210' || [primario_4] == '210' || [primario_5] == '210' || [primario_6] == '210'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#128300; Les&otilde;es Cut&acirc;neas, Mucocut&acirc;neas &amp; P&oacute;lipos (PHTS / Poliposes / CHRPE)</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18h8"></path><path d="M3 22h18"></path><path d="M14 22a7 7 0 1 0 0-14h-1"></path><path d="M9 14h2"></path><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"></path><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"></path></svg> Les&otilde;es Cut&acirc;neas, Mucocut&acirc;neas &amp; P&oacute;lipos (PHTS / Poliposes / CHRPE)</div>
                             <span class="branching-panel-badge">Contagens Espec&iacute;ficas</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3598,7 +3602,7 @@
                     <!-- 12. PERIT&Ocirc;NIO E TUBA UTERINA (C&oacute;digo 45) -->
                     <div class="branching-panel" id="panel-branching-peritonio" data-branching-rule="[primario_1] == '45' || [primario_2] == '45' || [primario_3] == '45' || [primario_4] == '45' || [primario_5] == '45' || [primario_6] == '45'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer de Perit&ocirc;nio / Tuba Uterina</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer de Perit&ocirc;nio / Tuba Uterina</div>
                             <span class="branching-panel-badge">[peri_tuba_epitelial]</span>
                         </div>
                         <div class="form-group">
@@ -3614,7 +3618,7 @@
                     <!-- 13. TUMOR NEUROEND&Oacute;CRINO (C&oacute;digo 41) -->
                     <div class="branching-panel" id="panel-branching-neuroendocrino" data-branching-rule="[primario_1] == '41' || [primario_2] == '41' || [primario_3] == '41' || [primario_4] == '41' || [primario_5] == '41' || [primario_6] == '41'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; Tumor Neuroend&oacute;crino (Localiza&ccedil;&atilde;o &amp; PNET)</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> Tumor Neuroend&oacute;crino (Localiza&ccedil;&atilde;o &amp; PNET)</div>
                             <span class="branching-panel-badge">[neuroendocrino_local]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3643,7 +3647,7 @@
                     <!-- 14. PELE N&Atilde;O-MELANOMA (C&oacute;digo 25) -->
                     <div class="branching-panel" id="panel-branching-pele-n-melanoma" data-branching-rule="[primario_1] == '25' || [primario_2] == '25' || [primario_3] == '25' || [primario_4] == '25' || [primario_5] == '25' || [primario_6] == '25'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer de Pele N&atilde;o-Melanoma</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer de Pele N&atilde;o-Melanoma</div>
                             <span class="branching-panel-badge">[pele_n_melanoma_tipo]</span>
                         </div>
                         <div class="form-group">
@@ -3662,7 +3666,7 @@
                     <!-- 15. LEUCEMIA (C&oacute;digo 14) -->
                     <div class="branching-panel" id="panel-branching-leucemia" data-branching-rule="[primario_1] == '14' || [primario_2] == '14' || [primario_3] == '14' || [primario_4] == '14' || [primario_5] == '14' || [primario_6] == '14'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; Leucemia</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> Leucemia</div>
                             <span class="branching-panel-badge">[leucemia_tipo]</span>
                         </div>
                         <div class="form-group">
@@ -3679,7 +3683,7 @@
                     <!-- 16. VIAS BILIARES (C&oacute;digo 38) -->
                     <div class="branching-panel" id="panel-branching-via-biliar" data-branching-rule="[primario_1] == '38' || [primario_2] == '38' || [primario_3] == '38' || [primario_4] == '38' || [primario_5] == '38' || [primario_6] == '38'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; Neoplasia de Vias Biliares</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> Neoplasia de Vias Biliares</div>
                             <span class="branching-panel-badge">[via_biliar_tipo]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3707,7 +3711,7 @@
                     <!-- 17. OLHO (C&oacute;digo 21) -->
                     <div class="branching-panel" id="panel-branching-olho" data-branching-rule="[primario_1] == '21' || [primario_2] == '21' || [primario_3] == '21' || [primario_4] == '21' || [primario_5] == '21' || [primario_6] == '21'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#128065;&#65039; C&acirc;ncer Ocular</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg> C&acirc;ncer Ocular</div>
                             <span class="branching-panel-badge">[olho_tipo]</span>
                         </div>
                         <div class="form-group">
@@ -3725,7 +3729,7 @@
                     <!-- 18. TEST&Iacute;CULO (C&oacute;digo 34) -->
                     <div class="branching-panel" id="panel-branching-testiculo" data-branching-rule="[primario_1] == '34' || [primario_2] == '34' || [primario_3] == '34' || [primario_4] == '34' || [primario_5] == '34' || [primario_6] == '34'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; Tumor de Test&iacute;culo</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> Tumor de Test&iacute;culo</div>
                             <span class="branching-panel-badge">[testiculo_classe]</span>
                         </div>
                         <div class="form-grid grid-cols-2">
@@ -3755,7 +3759,7 @@
                     <!-- 19. PULM&Atilde;O (C&oacute;digo 29) -->
                     <div class="branching-panel" id="panel-branching-pulmao" data-branching-rule="[primario_1] == '29' || [primario_2] == '29' || [primario_3] == '29' || [primario_4] == '29' || [primario_5] == '29' || [primario_6] == '29'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer de Pulm&atilde;o</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer de Pulm&atilde;o</div>
                             <span class="branching-panel-badge">[pulmao_tipo]</span>
                         </div>
                         <div class="form-group">
@@ -3775,7 +3779,7 @@
                     <!-- 20. PLEURA (C&oacute;digo 46) -->
                     <div class="branching-panel" id="panel-branching-pleura" data-branching-rule="[primario_1] == '46' || [primario_2] == '46' || [primario_3] == '46' || [primario_4] == '46' || [primario_5] == '46' || [primario_6] == '46'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; C&acirc;ncer de Pleura</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> C&acirc;ncer de Pleura</div>
                             <span class="branching-panel-badge">[pleura_tipo]</span>
                         </div>
                         <div class="form-group">
@@ -3793,7 +3797,7 @@
                     <!-- 21. PARAGANGLIOMA (C&oacute;digo 43) -->
                     <div class="branching-panel" id="panel-branching-paraganglioma" data-branching-rule="[primario_1] == '43' || [primario_2] == '43' || [primario_3] == '43' || [primario_4] == '43' || [primario_5] == '43' || [primario_6] == '43'" style="display:none;">
                         <div class="branching-panel-header">
-                            <div class="branching-panel-title">&#127895;&#65039; Paraganglioma</div>
+                            <div class="branching-panel-title"><svg class="agc-icon agc-icon-accent" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5 7 21"></path><path d="m12 14.5 5 6.5"></path><path d="M7.5 8a4.5 4.5 0 1 1 9 0c0 3-4.5 6.5-4.5 6.5S7.5 11 7.5 8Z"></path></svg> Paraganglioma</div>
                             <span class="branching-panel-badge">[paraganglioma_local]</span>
                         </div>
                         <div class="form-group">
@@ -3836,7 +3840,7 @@
 
                 <div class="redcap-status-actions">
                     <button type="button" class="btn btn-secondary btn-sm" onclick="FormularioClinico.salvarRascunho(true)" title="Salvar rascunho dos dados atuais no navegador">
-                        &#128190; Salvar Rascunho
+                        <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Salvar Rascunho
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" onclick="FormularioClinico.trocarAba('tab-historia-familiar')" title="Avan&ccedil;ar para o pr&oacute;ximo instrumento">
                         Avan&ccedil;ar para Hist&oacute;ria Familiar &#10132;
@@ -3857,7 +3861,7 @@
             <section class="clinical-card" style="margin-bottom:16px;">
                 <div class="clinical-card-header">
                     <div class="clinical-card-title">
-                        &#129516; Dados Complementares de Hist&oacute;ria Familiar e Ancestralidade
+                        <svg class="agc-icon agc-icon-accent" width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 15c6.667-6 13.333 0 20-6"></path><path d="M9 22c1.798-1.998 2.518-3.995 2.807-5.993"></path><path d="M15 2c-1.798 1.998-2.518 3.995-2.807 5.993"></path><path d="m17 6-2.5-2.5"></path><path d="m14 8-1-1"></path><path d="m7 18 2.5 2.5"></path><path d="m3.5 14.5.5.5"></path><path d="m20 9 .5.5"></path><path d="m6.5 12.5 1 1"></path><path d="m16.5 10.5 1 1"></path><path d="m10 16 1.5 1.5"></path></svg> Dados Complementares de Hist&oacute;ria Familiar e Ancestralidade
                     </div>
                     <span class="field-redcap-tag">Instrumento: hf_pais_e_avs</span>
                 </div>
@@ -4029,15 +4033,15 @@
             <section class="clinical-card" style="margin-bottom:0;">
                 <div class="clinical-card-header">
                     <div class="clinical-card-title">
-                        &#127795; Tabela de Parentes (Hist&oacute;ria Familiar)
+                        <svg class="agc-icon agc-icon-accent" width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg> Tabela de Parentes (Hist&oacute;ria Familiar)
                         <span class="count-pill" id="count-total-parentes">1 membro</span>
                     </div>
 
                     <div class="panel-toolbar">
                         <!-- Data da Consulta / Atendimento -->
                         <div style="display:flex; align-items:center; gap:6px;" title="Data do Atendimento / Preenchimento da Consulta">
-                            <label for="input-data-atendimento" style="font-size:12px; font-weight:700; color:var(--text-muted); white-space:nowrap;">&#128197; Data Ref:</label>
-                            <input type="text" id="input-data-atendimento" class="form-control date-masked-input" placeholder="DD/MM/AAAA" maxlength="10" value="12/11/2026" style="width:130px; height:32px; font-size:12px;">
+                            <label for="input-data-atendimento" style="font-size:12px; font-weight:700; color:var(--text-muted); white-space:nowrap;"><svg class="agc-icon" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg> Data Ref:</label>
+                            <input type="text" id="input-data-atendimento" class="form-control date-masked-input" placeholder="DD/MM/AAAA" maxlength="10" value="05/12/2026" style="width:130px; height:32px; font-size:12px;">
                         </div>
 
                         <button type="button" class="btn btn-primary btn-sm" id="btn-add-parente" onclick="if(window.TabelaParentes){window.TabelaParentes.adicionarParente();}else if(typeof TabelaParentes!=='undefined'){TabelaParentes.adicionarParente();}">
@@ -4055,7 +4059,7 @@
                                 <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
                                 <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                             </svg>
-                            &#127795; &Aacute;rvore Nuclear Padr&atilde;o (Pais e Av&oacute;s)
+                            <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg> &Aacute;rvore Nuclear Padr&atilde;o (Pais e Av&oacute;s)
                         </button>
                         
                         <button type="button" class="btn btn-secondary btn-sm" id="btn-export-json" title="Exportar Contrato JSON para IA ou Backup">
@@ -4129,7 +4133,7 @@
 
                 <div class="redcap-status-actions">
                     <button type="button" class="btn btn-secondary btn-sm" onclick="FormularioClinico.salvarRascunho(true)" title="Salvar rascunho dos dados atuais no navegador">
-                        &#128190; Salvar Rascunho
+                        <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Salvar Rascunho
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" onclick="FormularioClinico.trocarAba('tab-criterios')" title="Avan&ccedil;ar para o pr&oacute;ximo instrumento">
                         Avan&ccedil;ar para Crit&eacute;rios CDSS &#10132;
@@ -4149,7 +4153,7 @@
             <div class="clinical-card">
                 <div class="clinical-card-header">
                     <div class="clinical-card-title">
-                        &#9878;&#65039; Crit&eacute;rios Cl&iacute;nicos de Testagem (NCCN Guidelines &amp; CDSS Modular)
+                        <svg class="agc-icon agc-icon-accent" width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"></path><path d="M7 21h10"></path><path d="M12 3v18"></path><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"></path></svg> Crit&eacute;rios Cl&iacute;nicos de Testagem (NCCN Guidelines &amp; CDSS Modular)
                     </div>
                     <span class="field-redcap-tag">Instrumento: critrios_de_testagem (206 campos)</span>
                 </div>
@@ -4160,11 +4164,11 @@
                                 Motor CDSS NCCN v3.2026 (160 Regras Calculadas):
                             </div>
                             <div id="cdss-status-badge" style="display:inline-block; font-size:13px; font-weight:700; padding:4px 12px; border-radius:6px; border:1px solid var(--border-color); background:rgba(100, 116, 139, 0.1); color:var(--text-muted);">
-                                &#9898; Crit&eacute;rios formais NCCN n&atilde;o atendidos no momento
+                                <svg class="agc-icon agc-icon-muted" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg> Crit&eacute;rios formais NCCN n&atilde;o atendidos no momento
                             </div>
                         </div>
                         <button type="button" class="btn btn-primary btn-sm" onclick="FormularioClinico.executarCdss()" title="Executar avalia&ccedil;&atilde;o computacional das regras NCCN">
-                            &#9889; Reavaliar Regras NCCN em Tempo Real
+                            <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg> Reavaliar Regras NCCN em Tempo Real
                         </button>
                     </div>
 
@@ -4183,7 +4187,7 @@
                         <!-- ========================================================= -->
                         <div class="clinical-card" style="margin-bottom:0;">
                             <div class="clinical-card-header" style="padding:10px 16px;">
-                                <span style="font-size:13px; font-weight:700; color:var(--accent);">&#128300; Testagem Som&aacute;tica e Biomarcadores Tumorais do Paciente</span>
+                                <span style="font-size:13px; font-weight:700; color:var(--accent);"><svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18h8"></path><path d="M3 22h18"></path><path d="M14 22a7 7 0 1 0 0-14h-1"></path><path d="M9 14h2"></path><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"></path><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"></path></svg> Testagem Som&aacute;tica e Biomarcadores Tumorais do Paciente</span>
                                 <span class="field-redcap-tag">critrios_de_testagem</span>
                             </div>
                             <div class="clinical-card-body" style="padding:12px 16px;">
@@ -4324,7 +4328,7 @@
                         <!-- ========================================================= -->
                         <div class="clinical-card" style="margin-bottom:0;">
                             <div class="clinical-card-header" style="padding:10px 16px;">
-                                <span style="font-size:13px; font-weight:700; color:var(--accent);">&#129518; Modelos Estat&iacute;sticos de Predi&ccedil;&atilde;o de Risco Pr&eacute;-Teste</span>
+                                <span style="font-size:13px; font-weight:700; color:var(--accent);"><svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="8" y1="6" x2="16" y2="6"></line><line x1="16" y1="14" x2="16" y2="18"></line><line x1="8" y1="10" x2="8.01" y2="10"></line><line x1="12" y1="10" x2="12.01" y2="10"></line><line x1="16" y1="10" x2="16.01" y2="10"></line><line x1="8" y1="14" x2="8.01" y2="14"></line><line x1="12" y1="14" x2="12.01" y2="14"></line><line x1="8" y1="18" x2="8.01" y2="18"></line><line x1="12" y1="18" x2="12.01" y2="18"></line></svg> Modelos Estat&iacute;sticos de Predi&ccedil;&atilde;o de Risco Pr&eacute;-Teste</span>
                                 <span class="field-redcap-tag">critrios_de_testagem</span>
                             </div>
                             <div class="clinical-card-body" style="padding:12px 16px;">
@@ -4431,7 +4435,7 @@
                         <div class="clinical-card" style="margin-bottom:0;">
                             <div class="clinical-card-header" style="padding:10px 16px;">
                                 <div>
-                                    <span style="font-size:13px; font-weight:700; color:var(--accent);">&#128101; Informa&ccedil;&otilde;es Complementares dos Parentes para Crit&eacute;rios de Testagem</span>
+                                    <span style="font-size:13px; font-weight:700; color:var(--accent);"><svg class="agc-icon" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg> Informa&ccedil;&otilde;es Complementares dos Parentes para Crit&eacute;rios de Testagem</span>
                                     <div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Perguntas espec&iacute;ficas ativadas automaticamente conforme os diagn&oacute;sticos informados na Hist&oacute;ria Familiar (Aba 4).</div>
                                 </div>
                                 <span class="field-redcap-tag">critrios_de_testagem</span>
@@ -4623,7 +4627,7 @@
                                 <div style="margin-top:16px; padding:14px; background:rgba(100, 116, 139, 0.04); border:1px solid var(--border-color); border-radius:8px;">
                                     <div class="field-wrapper" data-redcap-field="info_ls" data-redcap-form="critrios_de_testagem" style="margin-bottom:12px;">
                                         <div style="font-size:12px; font-weight:700; color:var(--text-main); margin-bottom:6px;">
-                                            &#8505;&#65039; Tumores Relacionados &agrave; S&iacute;ndrome de Lynch (para avalia&ccedil;&atilde;o de multiplicidade e espectro):
+                                            <svg class="agc-icon agc-icon-info" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg> Tumores Relacionados &agrave; S&iacute;ndrome de Lynch (para avalia&ccedil;&atilde;o de multiplicidade e espectro):
                                         </div>
                                         <div style="display:flex; flex-wrap:wrap; gap:6px;">
                                             <span style="font-size:11px; padding:2px 8px; border-radius:12px; background:rgba(37,99,235,0.08); color:var(--accent); font-weight:600;">Colorretal</span>
@@ -4697,10 +4701,10 @@
 
                 <div class="redcap-status-actions">
                     <button type="button" class="btn btn-secondary btn-sm" onclick="FormularioClinico.salvarRascunho(true)" title="Salvar rascunho dos dados atuais no navegador">
-                        &#128190; Salvar Rascunho
+                        <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg> Salvar Rascunho
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" onclick="FormularioClinico.trocarAba('tab-mascara')" title="Visualizar a M&aacute;scara de Evolu&ccedil;&atilde;o Cl&iacute;nica">
-                        &#128203; Ver M&aacute;scara de Prontu&aacute;rio &#10132;
+                        <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg> Ver M&aacute;scara de Prontu&aacute;rio &#10132;
                     </button>
                 </div>
             </div>
@@ -4717,11 +4721,11 @@
             <div class="clinical-card">
                 <div class="clinical-card-header">
                     <div class="clinical-card-title">
-                        &#128203; M&aacute;scara de Evolu&ccedil;&atilde;o Cl&iacute;nica para o Prontu&aacute;rio do HCFMRP-USP
+                        <svg class="agc-icon agc-icon-accent" width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg> M&aacute;scara de Evolu&ccedil;&atilde;o Cl&iacute;nica para o Prontu&aacute;rio do HCFMRP-USP
                     </div>
                     <div>
                         <button type="button" class="btn btn-primary btn-sm" onclick="FormularioClinico.copiarMascaraProntuario()">
-                            &#128203; Copiar para &Aacute;rea de Transfer&ecirc;ncia
+                            <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path></svg> Copiar para &Aacute;rea de Transfer&ecirc;ncia
                         </button>
                     </div>
                 </div>
@@ -4732,6 +4736,101 @@
                     <textarea id="textarea-mascara-prontuario" class="prontuario-mask-box" readonly></textarea>
                 </div>
             </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- ABA 7: VER HEREDOGRAMA (GERADO A PARTIR DA HIST&Oacute;RIA FAMILIAR) -->
+        <!-- ========================================================= -->
+        <div class="form-tab-pane" id="tab-heredograma">
+            <section class="panel-heredograma-fullscreen">
+                <div class="heredograma-panel-header">
+                    <div class="panel-header-left">
+                        <span style="font-size:13px; font-weight:700; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+                            <svg width="17" height="17" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2v8"></path>
+                                <path d="M5 10H19"></path>
+                                <rect x="2" y="14" width="6" height="6" rx="1"></rect>
+                                <circle cx="19" cy="17" r="3"></circle>
+                                <path d="M5 10v4"></path>
+                                <path d="M19 10v4"></path>
+                            </svg>
+                            Heredograma Cl&iacute;nico
+                        </span>
+                    </div>
+
+                    <div class="panel-toolbar">
+                        <!-- Alternar Vis&atilde;o: Expandida vs Agrupada -->
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-visao" onclick="HeredogramaEngine.alternarVisao()" title="Alternar entre visualiza&ccedil;&atilde;o expandida de todos os membros e vis&atilde;o agrupada com contadores">
+                            <svg width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>Vis&atilde;o: Expandida
+                        </button>
+
+                        <!-- Ciclo de Grade em 3 Estados: Completa / Apenas Linhas / Oculta -->
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-grade" onclick="HeredogramaEngine.cicloGrade()" title="Alternar entre Grade Completa, Apenas Linhas e Grade Oculta" style="color:#64748b; font-weight:700;">
+                            <svg width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M3 9h18"></path><path d="M3 15h18"></path><path d="M9 3v18"></path><path d="M15 3v18"></path></svg>Grade: Oculta
+                        </button>
+
+                        <!-- Ciclo de Detalhamento de R&oacute;tulos -->
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-toggle-rotulos" onclick="HeredogramaEngine.cicloRotulos()" title="Alternar detalhamento dos r&oacute;tulos e diagn&oacute;sticos (Completo, S&oacute; Diagn&oacute;sticos, S&oacute; Parentesco, Limpo)" style="color:#4f46e5; font-weight:700;">
+                            <svg width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle; margin-right:4px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>Detalhe: Completo
+                        </button>
+
+                        <!-- Controles de Zoom -->
+                        <div style="display:flex; align-items:center; background:var(--bg-app); border:1px solid var(--border-color); border-radius:var(--border-radius-md); padding:2px;">
+                            <button type="button" class="btn btn-secondary btn-sm" style="border:none; padding:4px 8px;" onclick="HeredogramaEngine.zoomOut()" title="Diminuir Zoom">&minus;</button>
+                            <span id="zoom-percentage" style="font-size:11px; font-weight:700; padding:0 6px; min-width:40px; text-align:center;">100%</span>
+                            <button type="button" class="btn btn-secondary btn-sm" style="border:none; padding:4px 8px;" onclick="HeredogramaEngine.zoomIn()" title="Aumentar Zoom">+</button>
+                            <button type="button" class="btn btn-secondary btn-sm" style="border:none; padding:4px 8px;" onclick="HeredogramaEngine.autoFit()" title="Ajustar automaticamente &agrave; tela (Auto-Fit)">Enquadrar</button>
+                        </div>
+
+                        <!-- Exporta&ccedil;&otilde;es -->
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="HeredogramaEngine.exportarPNG()" title="Exportar imagem PNG em alta resolu&ccedil;&atilde;o (300 DPI)">
+                            PNG
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="HeredogramaEngine.exportarSVG()" title="Exportar arquivo vetorial SVG puro">
+                            SVG
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="HeredogramaEngine.exportarPDF()" title="Exportar Laudo em PDF A4 Paisagem com ajuste autom&aacute;tico">
+                            PDF
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Viewport do SVG com Drag & Pan -->
+                <div class="pedigree-viewport" id="heredograma-export">
+                    <div class="pedigree-svg-container" id="container-pedigree-svg">
+                        <!-- O SVG ser&aacute; renderizado aqui por heredograma.js -->
+                    </div>
+                </div>
+
+                <!-- Mini Guia de Conven&ccedil;&otilde;es (Padr&otilde;es de Representa&ccedil;&atilde;o) -->
+                <div class="guide-box">
+                    <strong style="color:var(--text-main);">Padr&otilde;es de Representa&ccedil;&atilde;o:</strong>
+                    <span class="guide-symbol">
+                        <svg width="14" height="14" viewbox="0 0 20 20"><rect x="2" y="2" width="16" height="16" fill="#fff" stroke="#333" stroke-width="2"></rect></svg>
+                        Masculino
+                    </span>
+                    <span class="guide-symbol">
+                        <svg width="14" height="14" viewbox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#fff" stroke="#333" stroke-width="2"></circle></svg>
+                        Feminino
+                    </span>
+                    <span class="guide-symbol">
+                        <svg width="14" height="14" viewbox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#d35400" stroke="#333" stroke-width="2"></circle></svg>
+                        Afetado (Cores Cl&iacute;nicas)
+                    </span>
+                    <span class="guide-symbol">
+                        <svg width="14" height="14" viewbox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#fff" stroke="#333" stroke-width="2"></circle><line x1="2" y1="18" x2="18" y2="2" stroke="#000" stroke-width="2.5"></line></svg>
+                        Falecido (/)
+                    </span>
+                    <span class="guide-symbol">
+                        <svg width="14" height="14" viewbox="0 0 20 20"><path d="M 3 17 L 17 3" stroke="#0284c7" stroke-width="3"></path><polygon points="17,3 10,5 15,10" fill="#0284c7"></polygon></svg>
+                        Probando
+                    </span>
+                    <span class="guide-symbol">
+                        <svg width="14" height="14" viewbox="0 0 20 20"><polygon points="10,2 18,10 10,18 2,10" fill="#fff" stroke="#333" stroke-width="2"></polygon><text x="10" y="11" font-size="9" text-anchor="middle" dominant-baseline="central" font-weight="bold">3</text></svg>
+                        Grupo (Vis&atilde;o Agrupada)
+                    </span>
+                </div>
+            </section>
         </div>
 
         <!-- FOOTER CL&Iacute;NICO -->
@@ -4781,7 +4880,7 @@
         <div class="modal-card" style="max-width:500px; width:92%; border-top:4px solid #ef4444;">
             <div class="modal-header" style="padding:14px 18px;">
                 <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:22px; line-height:1;">&#9888;&#65039;</span>
+                    <span style="display:inline-flex; align-items:center;"><svg class="agc-icon agc-icon-warning" width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span>
                     <h3 style="font-size:15px; font-weight:700; color:var(--text-main); margin:0;">
                         Apagar dados de campos ocultados?
                     </h3>
@@ -4818,7 +4917,7 @@
         <div class="modal-card" style="max-width:500px; width:92%; border-top:4px solid #ef4444;">
             <div class="modal-header" style="padding:14px 18px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-color);">
                 <div style="display:flex; align-items:center; gap:8px;">
-                    <span style="font-size:22px; line-height:1;">&#128465;&#65039;</span>
+                    <span style="display:inline-flex; align-items:center;"><svg class="agc-icon agc-icon-danger" width="20" height="20" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg></span>
                     <h3 style="font-size:16px; font-weight:700; color:var(--text-main); margin:0;">
                         Limpar todo o formul&aacute;rio?
                     </h3>
@@ -4830,7 +4929,7 @@
                     Esta a&ccedil;&atilde;o ir&aacute; <strong>apagar todos os dados cl&iacute;nicos preenchidos</strong> em todas as abas, reiniciar a &aacute;rvore familiar apenas com o probando e excluir o rascunho salvo no navegador.
                 </p>
                 <div style="background:rgba(239, 68, 68, 0.08); border:1px solid rgba(239, 68, 68, 0.25); border-radius:8px; padding:10px 14px; font-size:12px; color:#b91c1c; display:flex; gap:8px; align-items:flex-start;">
-                    <span style="font-size:15px; line-height:1;">&#9888;&#65039;</span>
+                    <span style="display:inline-flex; align-items:center; margin-top:1px;"><svg class="agc-icon agc-icon-danger" width="15" height="15" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span>
                     <span>Informa&ccedil;&otilde;es n&atilde;o salvas ou n&atilde;o exportadas em CSV ser&atilde;o perdidas permanentemente.</span>
                 </div>
             </div>
@@ -4839,7 +4938,7 @@
                     Cancelar
                 </button>
                 <button type="button" class="btn btn-danger btn-sm" id="btn-confirmar-limpar-form" onclick="FormularioClinico.limparFormulario()">
-                    &#128465;&#65039; Sim, Limpar Tudo
+                    <svg class="agc-icon" width="14" height="14" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg> Sim, Limpar Tudo
                 </button>
             </div>
         </div>
@@ -4850,30 +4949,37 @@
 
     <!-- SCRIPTS DA APLICA&Ccedil;&Atilde;O (ORDEM RIGOROSA DE DEPEND&Ecirc;NCIAS) -->
     <!-- 1. Schema compilado do REDCap -->
-    <script src="assets/js/redcap_schema.js?v=1794530460"></script>
+    <script src="assets/js/redcap_schema.js?v=1796519182"></script>
     <!-- 2. Motor de Branching Logic -->
-    <script src="assets/js/branching_logic.js?v=1794530460"></script>
-    <!-- 3. Presets e Casos Did&aacute;ticos -->
-    <script src="assets/js/presets.js?v=1794530460"></script>
+    <script src="assets/js/branching_logic.js?v=1796519182"></script>
+    <!-- 3. Contratos Can&ocirc;nicos REDCap + &Iacute;cones SVG + Cat&aacute;logo Cl&iacute;nico (Fonte Can&ocirc;nica shared/) -->
+    <script src="assets/shared/js/redcap_contracts.js?v=1796519182"></script>
+    <script src="assets/shared/js/agc_icons.js?v=1796519182"></script>
+    <script src="assets/shared/js/agc_shell.js?v=1796519182"></script>
+    <script src="assets/shared/js/agc_select.js?v=1796519182"></script>
+    <script src="assets/shared/js/catalogo_clinico.js?v=1796519182"></script>
+    <!-- 3.1 Motor de Renderiza&ccedil;&atilde;o de Heredogramas Cl&iacute;nicos (SVG &mdash; Fonte Can&ocirc;nica shared/) -->
+    <script src="assets/shared/js/heredograma.js?v=1796519182"></script>
     <!-- 4. Motor de Infer&ecirc;ncia CDSS NCCN Modular -->
-    <script src="assets/js/cdss_engine.js?v=1794530460"></script>
-    <script src="assets/js/cdss/renal.js?v=1794530460"></script>
-    <script src="assets/js/cdss/men.js?v=1794530460"></script>
-    <!-- 5. Tabela de Parentes (Hist&oacute;ria Familiar) -->
-    <script src="assets/js/tabela.js?v=1794530460"></script>
+    <script src="assets/js/cdss_engine.js?v=1796519182"></script>
+    <script src="assets/js/cdss/renal.js?v=1796519182"></script>
+    <script src="assets/js/cdss/men.js?v=1796519182"></script>
+    <!-- 5. Tabela de Parentes (Motor Can&ocirc;nico shared/ + Adaptador do Formul&aacute;rio) -->
+    <script src="assets/shared/js/tabela_core.js?v=1796519182"></script>
+    <script src="assets/js/tabela_adapter.js?v=1796519182"></script>
     <!-- 6. Calibrador Oficial de Hist&oacute;ria Familiar para REDCap (7 Instrumentos hf_*) -->
-    <script src="assets/js/redcap_calibrador_hf.js?v=1794530460"></script>
+    <script src="assets/js/redcap_calibrador_hf.js?v=1796519182"></script>
     <!-- 6.1 Combobox Universal de Busca em Todos os Dropdowns -->
-    <script src="assets/js/searchable_select.js?v=1794530460"></script>
+    <script src="assets/js/searchable_select.js?v=1796519182"></script>
     <!-- 6.2 Base Local de Registros HC do REDCap (Valida&ccedil;&atilde;o Instant&acirc;nea de Duplicidade) -->
-    <script src="assets/js/registros_hc_redcap.js?v=1794530460"></script>
+    <script src="assets/js/registros_hc_redcap.js?v=1796519182"></script>
     <!-- 6.3 M&aacute;scara e Valida&ccedil;&atilde;o Inteligente Universal de Datas (DD/MM/AAAA) -->
-    <script src="assets/js/date_input.js?v=1794530460"></script>
+    <script src="assets/js/date_input.js?v=1796519182"></script>
     <!-- 7. Controlador Principal do Formul&aacute;rio -->
-    <script src="assets/js/formulario.js?v=1794530460"></script>
+    <script src="assets/js/formulario.js?v=1796519182"></script>
     <!-- 8. Ponte de Integra&ccedil;&atilde;o REDCap (CSV Bridge) -->
-    <script src="assets/js/redcap_header_5290.js?v=1794530460"></script>
-    <script src="assets/js/redcap_bridge.js?v=1794530460"></script>
+    <script src="assets/js/redcap_header_5290.js?v=1796519182"></script>
+    <script src="assets/js/redcap_bridge.js?v=1796519182"></script>
 
     <script>
         // Configura&ccedil;&atilde;o do Tema Escuro/Claro
@@ -4890,7 +4996,21 @@
                     document.documentElement.setAttribute('data-theme', novo);
                     localStorage.setItem('pedigree-theme', novo);
                     atualizarIconeTema(novo);
+
+                    const svgPed = document.getElementById('pedigree-svg-root');
+                    if (svgPed) {
+                        svgPed.classList.toggle('dark-mode-svg', novo === 'dark');
+                    }
                 });
+            }
+
+            // Inicializa Motor de Renderiza&ccedil;&atilde;o de Heredogramas Cl&iacute;nicos
+            try {
+                if (window.HeredogramaEngine && typeof window.HeredogramaEngine.init === 'function') {
+                    window.HeredogramaEngine.init('container-pedigree-svg');
+                }
+            } catch (e) {
+                console.error("Erro ao inicializar HeredogramaEngine:", e);
             }
 
             // Inicializa Branching Logic
@@ -4924,6 +5044,22 @@
                 console.error("Erro ao inicializar TabelaParentes:", e);
             }
 
+            // Inicializa App Switcher & Tema Unificado (AGC Analytics)
+            try {
+                if (window.AgcShell) {
+                    window.AgcShell.init({ currentApp: 'formulario' });
+                }
+            } catch (e) {}
+
+            // Inicializa dropdowns customizados nos selects restantes (ex.: tabela de parentes)
+            try {
+                if (window.AgcSelect) {
+                    window.AgcSelect.initAll();
+                }
+            } catch (e) {
+                console.error("Erro ao inicializar AgcSelect:", e);
+            }
+
             // Inicializa o formul&aacute;rio cl&iacute;nico
             try {
                 if (window.FormularioClinico) {
@@ -4944,12 +5080,15 @@
                 console.error("Erro ao inicializar RedcapBridge:", e);
             }
 
-            // Atualiza badge de quantidade de parentes na aba
+            // Atualiza badge de quantidade de parentes na aba e verifica handoff 1-clique vindo do Gerador com IA
             try {
                 const countTab = document.getElementById('count-tab-parentes');
                 const tp = window.TabelaParentes || (typeof TabelaParentes !== 'undefined' ? TabelaParentes : null);
                 if (countTab && tp && tp.parentes) {
                     countTab.textContent = tp.parentes.length;
+                }
+                if (tp && typeof tp.verificarHandoffPendente === 'function') {
+                    tp.verificarHandoffPendente();
                 }
             } catch (e) {}
         });

@@ -1,4 +1,10 @@
 /**
+ * AGC Analytics — Motor Compartilhado da Tabela de Parentes e Comboboxes
+ * Fonte Canônica Única (shared/js/tabela_core.js)
+ * Consumido por: Gerador com IA/, História Familiar/ e Formulário/ (+ tabela_adapter.js)
+ */
+
+/**
  * Gerenciador da Tabela de Parentes
  * FMRP-USP - Ambulatório de Aconselhamento Genético do Câncer (AGC)
  * 
@@ -112,6 +118,10 @@ const ParentescoCombobox = {
 
     abrir: function(wrapper, input, rowIndex, onSelect, filtroInicial = null) {
         this.init();
+        // Fecha outros menus flutuantes ativos (inclusive SearchableSelect do Formulário)
+        if (window.SearchableSelect && typeof window.SearchableSelect.fechar === "function") {
+            window.SearchableSelect.fechar();
+        }
         if (this.activeWrapper && this.activeWrapper !== wrapper) {
             this.activeWrapper.classList.remove("is-open");
         }
@@ -163,6 +173,10 @@ const ParentescoCombobox = {
     },
 
     fechar: function() {
+        if (this.activeInput && this.activeInput._selectTimeoutId) {
+            clearTimeout(this.activeInput._selectTimeoutId);
+            this.activeInput._selectTimeoutId = null;
+        }
         if (this.menuEl) {
             this.menuEl.classList.remove("is-active");
             this.menuEl.style.display = "none";
@@ -491,7 +505,27 @@ const ParentescoCombobox = {
         btnArrow.style.padding = "3px";
         input.addEventListener("focus", () => {
             this.abrir(wrapper, input, rowIndex, onSelect, "");
-            setTimeout(() => input.select(), 10);
+            clearTimeout(input._selectTimeoutId);
+            input._selectTimeoutId = setTimeout(() => {
+                if (document.activeElement === input) {
+                    if (typeof input.setSelectionRange === "function" && input.value) {
+                        input.setSelectionRange(0, input.value.length);
+                    } else if (typeof input.select === "function") {
+                        input.select();
+                    }
+                }
+            }, 10);
+        });
+
+        input.addEventListener("blur", () => {
+            clearTimeout(input._selectTimeoutId);
+        });
+
+        input.addEventListener("mousedown", (e) => {
+            if (e.shiftKey) {
+                e.preventDefault();
+                input.focus();
+            }
         });
 
         input.addEventListener("click", () => {
@@ -972,8 +1006,21 @@ const DiagnosticoCombobox = {
 };
 
 const TabelaParentes = {
+    config: {
+        modo: "gerador_ia",
+        travarProbando: false,
+        habilitarExameGenetico: true
+    },
     parentes: [],
     parenteEditandoIndex: null,
+
+    _isProbando: function(p) {
+        if (!p) return false;
+        const a = (p.codA || "").toUpperCase().trim();
+        const b = parseInt(p.codB, 10) || 0;
+        const strC = (p.codC !== null && p.codC !== undefined) ? String(p.codC).trim() : "0";
+        return a === "A1" && b === 0 && (strC === "" || strC === "0");
+    },
 
     init: function() {
         ParentescoCombobox.init();
@@ -1021,6 +1068,9 @@ const TabelaParentes = {
 
         const btnExportJson = document.getElementById("btn-export-json");
         if (btnExportJson) btnExportJson.addEventListener("click", () => this.exportarJSON());
+
+        const btnSendForm = document.getElementById("btn-send-to-formulario");
+        if (btnSendForm) btnSendForm.addEventListener("click", () => this.enviarParaFormulario());
 
         const fileInputImport = document.getElementById("input-import-json");
         if (fileInputImport) {
@@ -1507,6 +1557,7 @@ const TabelaParentes = {
     corrigirSequenciaCodigo: function(linhaIndex) {
         const p = this.parentes[linhaIndex];
         if (!p || !p.codA) return;
+        if (this.config && this.config.travarProbando && this._isProbando(p)) return;
 
         const val = validarCodigoCodA(p.codA);
         if (!val.valido) return;
@@ -1986,6 +2037,10 @@ const TabelaParentes = {
                     }
                 }
 
+                if (Array.isArray(p.diags) && typeof resolverDiagnosticoRedcap === "function") {
+                    p.diags = p.diags.map(d => resolverDiagnosticoRedcap(d, novoSexo));
+                }
+
                 this.sincronizarHeredograma();
             });
             tdSexo.appendChild(selSexo);
@@ -2144,9 +2199,9 @@ const TabelaParentes = {
             const diags = p.diags || [];
             const exGen = p.exameGenetico || { status: "nao_realizado", gene: "", variante: "" };
             const temExameReal = Boolean(exGen && exGen.status && exGen.status !== "nao_realizado" && exGen.status !== "sem_teste");
-            const temTumorReal = diags.some(d => !d.isStatus && d.tumor !== "Sem histórico" && d.tumor !== "Histórico desconhecido");
-            const isSemHist = !temTumorReal && diags.some(d => d.tumor === "Sem histórico" || d.code === "SEM_HIST");
-            const isHistDesc = !temTumorReal && diags.some(d => d.tumor === "Histórico desconhecido" || d.code === "HIST_DESC");
+            const temTumorReal = diags.some(d => !d.isStatus && d.tumor !== "Sem histórico" && d.tumor !== "Histórico desconhecido" && String(d.codigo || d.code || "").toUpperCase() !== "SEM_HIST" && String(d.codigo || d.code || "").toUpperCase() !== "HIST_DESC");
+            const isSemHist = !temTumorReal && diags.some(d => d.tumor === "Sem histórico" || d.code === "SEM_HIST" || d.codigo === "SEM_HIST");
+            const isHistDesc = !temTumorReal && diags.some(d => d.tumor === "Histórico desconhecido" || d.code === "HIST_DESC" || d.codigo === "HIST_DESC");
 
             let classeEstado = "";
             if (temTumorReal) {
@@ -2182,16 +2237,18 @@ const TabelaParentes = {
             if (diags.length > 0 || temExameReal) {
                 const resumo = diags.map(d => {
                     let nome = d.tumor || "";
-                    if (d.tumor === "Outro" && d.outroTexto && d.outroTexto.trim()) {
-                        nome = d.outroTexto.trim();
+                    const txtOutro = (d.outroTexto || d.outro || "").trim();
+                    if ((d.tumor === "Outro" || d.tumor === "Outro câncer") && txtOutro) {
+                        nome = txtOutro;
                     }
                     return `${nome}${d.idade ? ' (' + d.idade + 'a)' : ''}`;
                 }).join(', ');
 
                 const tituloTooltip = diags.map(d => {
                     let nome = d.tumor || "";
-                    if (d.tumor === "Outro" && d.outroTexto && d.outroTexto.trim()) {
-                        nome = `Outro (${d.outroTexto.trim()})`;
+                    const txtOutro = (d.outroTexto || d.outro || "").trim();
+                    if ((d.tumor === "Outro" || d.tumor === "Outro câncer") && txtOutro) {
+                        nome = `Outro (${txtOutro})`;
                     }
                     return `${nome}${d.idade ? ' (' + d.idade + 'a)' : ''}`;
                 }).join(', ');
@@ -2291,6 +2348,7 @@ const TabelaParentes = {
     aplicarDeducaoPorParentesco: function(index, parentescoLabel, inCodA, inCodB, inCodC, selSexo, itemObj = null) {
         const p = this.parentes[index];
         if (!p) return;
+        if (this.config && this.config.travarProbando && this._isProbando(p)) return;
 
         p.parentesco = parentescoLabel;
 
@@ -2824,6 +2882,7 @@ const TabelaParentes = {
     aplicarDeducaoPorCodigo: function(index, inCodA, inParentesco, selSexo) {
         const p = this.parentes[index];
         if (!p) return;
+        if (this.config && this.config.travarProbando && this._isProbando(p)) return;
 
         const val = validarCodigoCodA(p.codA);
         if (val.valido && val.isConjuge) {
@@ -3176,7 +3235,11 @@ const TabelaParentes = {
             if (diags.length === 0) {
                 this.adicionarLinhaTumorModal("Sem histórico", "", "");
             } else {
-                diags.forEach(d => this.adicionarLinhaTumorModal(d.tumor, d.idade, d.outroTexto || ""));
+                diags.forEach(d => {
+                    const isOutroGenerico = /^(?:outro|outros|outro c[aâ]ncer)$/i.test((d.tumor || "").trim());
+                    const outroExib = isOutroGenerico ? (d.outroTexto || d.outro || "") : (d.outroTexto || "");
+                    this.adicionarLinhaTumorModal(d.tumor, d.idade, outroExib);
+                });
             }
         }
 
@@ -3371,24 +3434,40 @@ const TabelaParentes = {
             let isStatus = itemOficial ? !!itemOficial.isStatus : (tumorNome === "Sem histórico" || tumorNome === "Histórico desconhecido");
 
             let outroTexto = "";
-            if (tumorNome === "Outro" && inOutro) {
+            if ((tumorNome === "Outro" || tumorNome === "Outro câncer") && inOutro) {
                 outroTexto = inOutro.value.trim();
             }
 
-            novosDiags.push({
+            const rawDiag = {
                 tumor: tumorNome,
+                codigo: code,
                 code: code,
                 isStatus: isStatus,
+                outro: outroTexto,
                 outroTexto: outroTexto,
                 idade: (!isStatus && inIdade && inIdade.value) ? parseInt(inIdade.value, 10) : null
-            });
+            };
+
+            novosDiags.push(typeof resolverDiagnosticoRedcap === "function" ? resolverDiagnosticoRedcap(rawDiag, sexo) : rawDiag);
         });
 
         // Se o usuário adicionou diagnósticos oncológicos reais, remove marcação isolada de status ("Sem histórico")
-        const temTumorReal = novosDiags.some(d => !d.isStatus && d.tumor !== "Sem histórico" && d.tumor !== "Histórico desconhecido");
-        const diagsFinais = temTumorReal ? novosDiags.filter(d => !d.isStatus) : novosDiags;
+        const temTumorReal = novosDiags.some(d => !d.isStatus && d.codigo !== "SEM_HIST" && d.codigo !== "HIST_DESC" && d.tumor !== "Sem histórico" && d.tumor !== "Histórico desconhecido");
+        const diagsFinais = temTumorReal ? novosDiags.filter(d => !d.isStatus && d.codigo !== "SEM_HIST" && d.codigo !== "HIST_DESC") : novosDiags;
 
-        p.diags = diagsFinais.length > 0 ? diagsFinais : [{ tumor: "Sem histórico", code: "SEM_HIST", isStatus: true, idade: null }];
+        if (diagsFinais.length > 0) {
+            p.diags = diagsFinais;
+            if (temTumorReal) {
+                p.history_code = "2";
+            } else if (diagsFinais.some(d => d.codigo === "HIST_DESC" || d.code === "HIST_DESC")) {
+                p.history_code = "0";
+            } else {
+                p.history_code = "1";
+            }
+        } else {
+            p.diags = [{ tumor: "Sem histórico", codigo: "SEM_HIST", code: "SEM_HIST", isStatus: true, idade: null, outro: "", outroTexto: "" }];
+            p.history_code = "1";
+        }
         this.fecharModalDiagnosticos();
         this.renderizarTabela();
         this.sincronizarHeredograma();
@@ -3464,15 +3543,23 @@ const TabelaParentes = {
         this.atualizarReatividadeExameGenetico();
     },
 
-    exportarJSON: function() {
-        const payload = {
-            versao: "1.2",
+    gerarPayloadJSON: function() {
+        // Garante calibração total de códigos REDCap (codigo, code, outro, history_code) antes da exportação
+        const parentesCalibrados = (typeof normalizarParentesRedcap === "function")
+            ? normalizarParentesRedcap(this.parentes)
+            : this.parentes;
+
+        return {
+            versao: "1.3",
             criadoEm: new Date().toISOString(),
             dataAtendimento: document.getElementById("input-data-atendimento") ? document.getElementById("input-data-atendimento").value : new Date().toISOString().slice(0, 10),
-            fonte: "AGC Analytics — Gerador Didático de Heredogramas (FMRP-USP)",
-            parentes: this.parentes
+            fonte: "AGC Analytics — Gerador de Heredogramas com IA (FMRP-USP)",
+            parentes: parentesCalibrados
         };
+    },
 
+    exportarJSON: function() {
+        const payload = this.gerarPayloadJSON();
         const jsonStr = JSON.stringify(payload, null, 2);
         const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
         const url = URL.createObjectURL(blob);
@@ -3485,6 +3572,20 @@ const TabelaParentes = {
         URL.revokeObjectURL(url);
     },
 
+    enviarParaFormulario: function() {
+        if (!Array.isArray(this.parentes) || this.parentes.length === 0) {
+            alert("Adicione ao menos um membro na tabela antes de enviar ao Formulário Clínico.");
+            return;
+        }
+        const payload = this.gerarPayloadJSON();
+        if (!window.AgcShell || !window.AgcShell.savePedigreeHandoff(payload, "Gerador com IA")) {
+            alert("Não foi possível preparar o envio direto (armazenamento local bloqueado). Utilize o botão 'Exportar JSON'.");
+            return;
+        }
+        const targetUrl = window.AgcShell.getFormularioUrl("gerador_ia");
+        window.location.href = targetUrl;
+    },
+
     importarJSON: function(event) {
         const file = event.target.files[0];
         if (!file) return;
@@ -3494,10 +3595,17 @@ const TabelaParentes = {
             try {
                 const dados = JSON.parse(e.target.result);
                 if (dados && Array.isArray(dados.parentes)) {
-                    this.parentes = dados.parentes;
+                    this.parentes = (typeof normalizarParentesRedcap === "function")
+                        ? normalizarParentesRedcap(dados.parentes)
+                        : dados.parentes;
                     if (dados.dataAtendimento) {
                         const inputData = document.getElementById("input-data-atendimento");
-                        if (inputData) inputData.value = dados.dataAtendimento;
+                        if (inputData) {
+                            let dtVal = String(dados.dataAtendimento).trim();
+                            const mBr = dtVal.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+                            if (mBr) dtVal = `${mBr[3]}-${mBr[2]}-${mBr[1]}`;
+                            inputData.value = dtVal;
+                        }
                     }
                     this.renderizarTabela();
                     this.sincronizarHeredograma();
@@ -3516,4 +3624,7 @@ const TabelaParentes = {
 
 window.TabelaParentes = TabelaParentes;
 window.ParentescoCombobox = ParentescoCombobox;
+window.DiagnosticoCombobox = DiagnosticoCombobox;
+window.escapeHTML = escapeHTML;
+window.normalizarTextoParentesco = normalizarTextoParentesco;
 

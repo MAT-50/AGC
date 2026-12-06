@@ -346,7 +346,7 @@ const CdssEngine = {
                 const tumor = (d.tumor || "").trim();
                 const idadeDx = parseInt(d.idadeDx !== undefined ? d.idadeDx : d.idade, 10) || 999;
                 const normTumor = this.norm(tumor);
-                const codTumor = String(d.codigo || "").trim();
+                const codTumor = String(d.codigo !== undefined && d.codigo !== null ? d.codigo : (d.code !== undefined && d.code !== null ? d.code : "")).trim();
 
                 // --- MAMA (cod 5 em parentes) ---
                 if (normTumor.includes("mama") || codTumor === "5") {
@@ -391,7 +391,7 @@ const CdssEngine = {
                 }
 
                 // --- CÓLON / RETO (cod 7 em parentes) ---
-                if (normTumor.includes("colon") || normTumor.includes("reto") || codTumor === "7") {
+                if (normTumor.includes("colon") || normTumor.includes("reto") || (normTumor.includes("intestino") && !normTumor.includes("delgado")) || codTumor === "7") {
                     if (grau <= 1) aggr.colon_d1 = true;
                     if (grau <= 2) {
                         aggr.colon_d2 = true;
@@ -400,8 +400,8 @@ const CdssEngine = {
                     if (grau <= 3) aggr.colon_d3 = true;
                 }
 
-                // --- ENDOMÉTRIO (cod 0 se F em parentes) ---
-                if (normTumor.includes("endometrio") || normTumor.includes("utero") || (sexo === "F" && codTumor === "0")) {
+                // --- ENDOMÉTRIO (cod 0 se F em parentes; exclui "colo de útero") ---
+                if (normTumor.includes("endometrio") || (normTumor.includes("utero") && !normTumor.includes("colo")) || (sexo === "F" && codTumor === "0")) {
                     if (grau <= 1) aggr.endometrio_d1 = true;
                     if (grau <= 2) {
                         aggr.endometrio_d2 = true;
@@ -438,8 +438,8 @@ const CdssEngine = {
                     if (normTumor.includes("plexo") || normTumor.includes("coroide")) aggr.plexo_coroide_qualquer = true;
                 }
 
-                // --- CARCINOMA ADRENOCORTICAL / ADRENAL (cod 17 em parentes) ---
-                if (normTumor.includes("adrenocortical") || normTumor.includes("adrenal") || codTumor === "17") {
+                // --- CARCINOMA ADRENOCORTICAL / ADRENAL (cod 17 em parentes; exclui feocromocitoma) ---
+                if ((normTumor.includes("adrenocortical") || normTumor.includes("adrenal")) && !normTumor.includes("feocromocitoma") || codTumor === "17") {
                     aggr.adrenal_qualquer = true;
                     if (grau <= 1) aggr.adrenal_d1 = true;
                     if (grau <= 2) {
@@ -464,10 +464,10 @@ const CdssEngine = {
                 const lynchCodigos = ["0", "7", "8", "13", "16", "18", "22", "23", "24", "25", "26"];
                 const isLynchTumor = lynchCodigos.includes(codTumor) ||
                     (sexo === 'F' && codTumor === "6") ||
-                    normTumor.includes("colon") || normTumor.includes("reto") ||
-                    normTumor.includes("endometrio") || normTumor.includes("estomago") || normTumor.includes("gastrico") ||
+                    normTumor.includes("colon") || normTumor.includes("reto") || (normTumor.includes("intestino") && !normTumor.includes("delgado")) ||
+                    normTumor.includes("endometrio") || (normTumor.includes("utero") && !normTumor.includes("colo")) || normTumor.includes("estomago") || normTumor.includes("gastrico") ||
                     normTumor.includes("ovario") || normTumor.includes("perit") || normTumor.includes("tuba") ||
-                    normTumor.includes("pancreas") || normTumor.includes("urotelial") || normTumor.includes("ureter") ||
+                    normTumor.includes("pancreas") || normTumor.includes("urotelial") || normTumor.includes("bexiga") || normTumor.includes("ureter") ||
                     normTumor.includes("vias biliares") || normTumor.includes("delgado") ||
                     normTumor.includes("sebaceo") || normTumor.includes("ceratoacantoma") || normTumor.includes("queratoacantoma") ||
                     normTumor.includes("snc") || normTumor.includes("sistema nervoso") ||

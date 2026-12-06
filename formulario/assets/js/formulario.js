@@ -43,7 +43,7 @@ const FormularioClinico = {
         try {
             localStorage.setItem('agc_show_field_tags', ativa ? '1' : '0');
         } catch (e) {}
-        this.mostrarToast(ativa ? '🏷️ Nomes técnicos do REDCap visíveis' : '🏷️ Nomes técnicos ocultados');
+        this.mostrarToast(ativa ? 'Nomes técnicos do REDCap visíveis' : 'Nomes técnicos ocultados', 'tag');
     },
 
     /**
@@ -77,10 +77,10 @@ const FormularioClinico = {
                 return;
             }
 
-            // 2. Atalhos Alt + 1..6 para alternar abas
+            // 2. Atalhos Alt + 1..7 para alternar abas
             if (e.altKey && !e.ctrlKey && !e.shiftKey) {
                 const num = parseInt(e.key, 10);
-                if (num >= 1 && num <= 6) {
+                if (num >= 1 && num <= 7) {
                     e.preventDefault();
                     const abas = [
                         'tab-identificacao',
@@ -88,14 +88,15 @@ const FormularioClinico = {
                         'tab-historia-pessoal',
                         'tab-historia-familiar',
                         'tab-criterios',
-                        'tab-mascara'
+                        'tab-mascara',
+                        'tab-heredograma'
                     ];
                     const targetTab = abas[num - 1];
                     if (targetTab) {
                         this.trocarAba(targetTab);
                         const btn = document.querySelector(`.form-tab-btn[data-tab="${targetTab}"]`);
                         const titulo = btn ? btn.textContent.trim().replace(/\s+/g, ' ') : `Aba ${num}`;
-                        this.mostrarToast(`⚡ Aba ${num}: ${titulo}`);
+                        this.mostrarToast(`Aba ${num}: ${titulo}`, 'zap');
                     }
                     return;
                 }
@@ -296,6 +297,17 @@ const FormularioClinico = {
             }
             if (tabId === 'tab-historia-familiar') {
                 this.sincronizarProbandoTabela();
+            }
+            if (tabId === 'tab-heredograma') {
+                this.sincronizarProbandoTabela();
+                if (window.TabelaParentes && typeof window.TabelaParentes.sincronizarHeredograma === 'function') {
+                    window.TabelaParentes.sincronizarHeredograma();
+                }
+                setTimeout(() => {
+                    if (window.HeredogramaEngine && typeof window.HeredogramaEngine.autoFit === 'function') {
+                        window.HeredogramaEngine.autoFit();
+                    }
+                }, 80);
             }
             if (window.RedcapBranching) {
                 window.RedcapBranching.evalAll();
@@ -1157,7 +1169,7 @@ const FormularioClinico = {
         this.atualizarMascaraProntuario();
 
         // 15. Notificação amigável via Toast
-        this.mostrarToast('🗑️ Formulário limpo com sucesso!');
+        this.mostrarToast('Formulário limpo com sucesso!', 'trash');
     },
 
     /**
@@ -1227,7 +1239,7 @@ const FormularioClinico = {
         });
     },
 
-    mostrarToast: function(mensagem) {
+    mostrarToast: function(mensagem, icone = '', iconeClasse = '') {
         let toast = document.getElementById('toast-feedback-msg');
         if (!toast) {
             toast = document.createElement('div');
@@ -1235,7 +1247,14 @@ const FormularioClinico = {
             toast.className = 'toast-feedback';
             document.body.appendChild(toast);
         }
-        toast.textContent = mensagem;
+        toast.textContent = '';
+        if (icone && window.AgcIcons && typeof window.AgcIcons.svg === 'function') {
+            const iconWrap = document.createElement('span');
+            iconWrap.style.cssText = 'display:inline-flex; align-items:center; margin-right:6px; vertical-align:middle;';
+            iconWrap.innerHTML = window.AgcIcons.svg(icone, 15, iconeClasse);
+            toast.appendChild(iconWrap);
+        }
+        toast.appendChild(document.createTextNode(mensagem));
         toast.classList.add('is-visible');
         setTimeout(() => {
             toast.classList.remove('is-visible');
@@ -1313,12 +1332,14 @@ const FormularioClinico = {
             badge.style.background = 'rgba(22, 163, 74, 0.15)';
             badge.style.color = '#15803d';
             badge.style.borderColor = 'rgba(22, 163, 74, 0.35)';
-            badge.innerHTML = `🟢 <strong>Indicação Formal de Testagem Genética Preenchida</strong> (${resultado.criteriosAtendidos.length} critérios atendidos)`;
+            const icOk = window.AgcIcons ? window.AgcIcons.svg('check-circle', 15, 'agc-icon-success') : '';
+            badge.innerHTML = `${icOk} <strong>Indicação Formal de Testagem Genética Preenchida</strong> (${resultado.criteriosAtendidos.length} critérios atendidos)`;
         } else {
+            const icNeutral = window.AgcIcons ? window.AgcIcons.svg('circle', 14, 'agc-icon-muted') : '';
             badge.style.background = 'rgba(100, 116, 139, 0.1)';
             badge.style.color = 'var(--text-muted)';
             badge.style.borderColor = 'var(--border-color)';
-            badge.innerHTML = `⚪ Critérios formais NCCN não atendidos no momento`;
+            badge.innerHTML = `${icNeutral} Critérios formais NCCN não atendidos no momento`;
         }
 
         if (resultado.criteriosAtendidos.length === 0) {
@@ -1847,21 +1868,23 @@ Conduta / Parecer:
         let subtitulo = '';
         let listaCampos = [];
 
+        const icSearch = window.AgcIcons ? window.AgcIcons.svg('search', 16, 'agc-icon-accent') + ' ' : '';
+
         if (tabId === 'tab-identificacao') {
             const f1 = schema.fields_by_form['identificao'] || [];
             const f2 = schema.fields_by_form['demografia'] || [];
             listaCampos = [...f1, ...f2];
-            titulo = '🔍 REDCap Inspector • 1. Identificação & Demografia';
+            titulo = icSearch + 'REDCap Inspector • 1. Identificação & Demografia';
             subtitulo = `Instrumentos: identificao (${f1.length} campos) + demografia (${f2.length} campos) • Total: ${listaCampos.length} variáveis`;
         } else if (tabId === 'tab-molecular') {
             listaCampos = schema.fields_by_form['exame_molecular'] || [];
-            titulo = '🔍 REDCap Inspector • 2. Exame Molecular';
+            titulo = icSearch + 'REDCap Inspector • 2. Exame Molecular';
             subtitulo = `Instrumento: exame_molecular • Total: ${listaCampos.length} variáveis (Até 6 Variantes, Zigosidades e Tipos de Teste)`;
         } else if (tabId === 'tab-historia-pessoal') {
             const f1 = schema.fields_by_form['histria_pessoal'] || [];
             const f2 = schema.fields_by_form['tumores_e_leses'] || [];
             listaCampos = [...f1, ...f2];
-            titulo = '🔍 REDCap Inspector • 3. História Pessoal & Tumores/Lesões';
+            titulo = icSearch + 'REDCap Inspector • 3. História Pessoal & Tumores/Lesões';
             subtitulo = `Instrumentos: histria_pessoal (${f1.length} campos) + tumores_e_leses (${f2.length} campos) • Total: ${listaCampos.length} variáveis`;
         } else if (tabId === 'tab-historia-familiar') {
             let calib = null;
@@ -1869,13 +1892,13 @@ Conduta / Parecer:
                 calib = window.RedcapCalibradorHF.calibrarTabela(window.TabelaParentes.parentes);
             }
             listaCampos = calib ? calib.camposInspector : [];
-            titulo = '🔍 REDCap Inspector • 4. História Familiar (7 Instrumentos Calibrados)';
+            titulo = icSearch + 'REDCap Inspector • 4. História Familiar (7 Instrumentos Calibrados)';
             subtitulo = calib
                 ? `Instrumentos hf_* calibrados • ${calib.estatisticas.totalVariaveisGeradas} variáveis ativas a partir de ${calib.estatisticas.totalParentesFamilia} familiares registrados.`
                 : 'Instrumentos agrupados: hf_pais_avs, hf_1grau, hf_2grau, hf_3grau, etc.';
         } else if (tabId === 'tab-criterios') {
             listaCampos = schema.fields_by_form['critrios_de_testagem'] || [];
-            titulo = '🔍 REDCap Inspector • 5. Critérios de Testagem (CDSS NCCN)';
+            titulo = icSearch + 'REDCap Inspector • 5. Critérios de Testagem (CDSS NCCN)';
             subtitulo = `Instrumento: critrios_de_testagem • Total: ${listaCampos.length} variáveis computacionais e regras de recomendação`;
         }
 
@@ -1924,11 +1947,14 @@ Conduta / Parecer:
                 .replace(/\s+/g, ' ')
                 .trim();
 
+            const icCheck = window.AgcIcons ? window.AgcIcons.svg('check-circle', 12, 'agc-icon-success') + ' ' : '';
+            const icEye = window.AgcIcons ? window.AgcIcons.svg('eye', 12, 'agc-icon-success') + ' ' : '';
+            const icLock = window.AgcIcons ? window.AgcIcons.svg('lock', 12, 'agc-icon-muted') + ' ' : '';
             const badgeStatus = c.isPreenchido
-                ? '<span style="display:inline-block; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0;">✅ Preenchido</span>'
+                ? `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0;">${icCheck}Preenchido</span>`
                 : (isVisible
-                    ? '<span style="display:inline-block; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0;">👁️ Exibido</span>'
-                    : '<span style="display:inline-block; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:600; background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1;">🔒 Oculto</span>');
+                    ? `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:700; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0;">${icEye}Exibido</span>`
+                    : `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:12px; font-size:11px; font-weight:600; background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1;">${icLock}Oculto</span>`);
 
             const badgeTipo = `<span style="display:inline-block; padding:2px 6px; border-radius:4px; font-size:10px; font-weight:700; background:rgba(37,99,235,0.08); color:var(--accent); text-transform:uppercase;">${c.type || 'text'}</span>`;
 
@@ -1991,26 +2017,26 @@ Conduta / Parecer:
         const btn = document.getElementById('btn-sync-redcap-live');
         if (btn) {
             btn.disabled = true;
-            btn.innerHTML = '⏳ Sincronizando...';
+            btn.innerHTML = (window.AgcIcons ? window.AgcIcons.svg('loader', 14, 'agc-icon-spin') + ' ' : '') + 'Sincronizando...';
         }
         fetch('sync_redcap_schema.php?json=1')
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
                     const diff = data.diff || {};
-                    let msg = '✅ Sincronização concluída com sucesso via ' + data.source + '!\n';
+                    let msg = 'Sincronização concluída com sucesso via ' + data.source + '!\n';
                     msg += 'Total de variáveis mapeadas: ' + data.total_fields + '\n\n';
                     if (diff.deleted_fields && diff.deleted_fields.length > 0) {
-                        msg += '🗑️ Campos excluídos no REDCap: ' + diff.deleted_fields.length + '\n';
+                        msg += '- Campos excluídos no REDCap: ' + diff.deleted_fields.length + '\n';
                     }
                     if (diff.orphan_warnings && diff.orphan_warnings.length > 0) {
-                        msg += '⚠️ ALERTA: ' + diff.orphan_warnings.length + ' campos excluídos ainda estão presentes no HTML do formulário!\n';
+                        msg += '- ALERTA: ' + diff.orphan_warnings.length + ' campos excluídos ainda estão presentes no HTML do formulário!\n';
                     }
                     if (diff.modified_fields && diff.modified_fields.length > 0) {
-                        msg += '✏️ Campos modificados (rótulos/opções): ' + diff.modified_fields.length + '\n';
+                        msg += '- Campos modificados (rótulos/opções): ' + diff.modified_fields.length + '\n';
                     }
                     if (diff.added_fields && diff.added_fields.length > 0) {
-                        msg += '➕ Novos campos adicionados: ' + diff.added_fields.length + '\n';
+                        msg += '- Novos campos adicionados: ' + diff.added_fields.length + '\n';
                     }
                     if (!diff.deleted_fields?.length && !diff.modified_fields?.length && !diff.added_fields?.length) {
                         msg += 'Tudo 100% atualizado e calibrado com o REDCap.\n';
@@ -2027,7 +2053,7 @@ Conduta / Parecer:
             .finally(() => {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = '🔄 Sincronizar REDCap';
+                    btn.innerHTML = (window.AgcIcons ? window.AgcIcons.svg('refresh', 14) + ' ' : '') + 'Sincronizar REDCap';
                 }
             });
     },
