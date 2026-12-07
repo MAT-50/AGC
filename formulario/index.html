@@ -3,12 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AGC Analytics &mdash; Formul&aacute;rio Cl&iacute;nico de Oncogen&eacute;tica (FMRP-USP)</title>
+    <title>Formul&aacute;rio Cl&iacute;nico &bull; AGC Analytics</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2032%2032%22%3E%3Crect%20width=%2232%22%20height=%2232%22%20rx=%228%22%20fill=%22%23059669%22/%3E%3Crect%20x=%228%22%20y=%227.5%22%20width=%2216%22%20height=%2218.5%22%20rx=%222.5%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%222.3%22/%3E%3Crect%20x=%2212%22%20y=%225%22%20width=%228%22%20height=%224%22%20rx=%221.5%22%20fill=%22%23fff%22/%3E%3Cpath%20d=%22M12.2%2017.2l2.6%202.6%205-5.3%22%20fill=%22none%22%20stroke=%22%23fff%22%20stroke-width=%222.5%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3C/svg%3E">
     
     <!-- Design System Compartilhado (shared/) + Estilos Espec&iacute;ficos do Formul&aacute;rio -->
-    <link rel="stylesheet" href="assets/shared/css/agc-tokens.css?v=1796519182">
-    <link rel="stylesheet" href="assets/shared/css/pedigree-ui.css?v=1796519182">
-    <link rel="stylesheet" href="assets/css/style.css?v=1796519182">
+    <link rel="stylesheet" href="assets/shared/css/agc-tokens.css?v=1796580853">
+    <link rel="stylesheet" href="assets/shared/css/agc-tags.css?v=1796580853">
+    <link rel="stylesheet" href="assets/shared/css/pedigree-ui.css?v=1796580853">
+    <link rel="stylesheet" href="assets/css/style.css?v=1796580853">
 
     <!-- Biblioteca de Exporta&ccedil;&atilde;o do Heredograma em PDF A4 Paisagem (Offline-First via shared/) -->
     <script src="assets/shared/vendor/jspdf.umd.min.js"></script>
@@ -1789,7 +1791,7 @@
                             <label class="form-label" for="field-data-consulta">
                                 Data da Primeira Consulta na Gen&eacute;tica <span class="field-redcap-tag">[data_primeira_consulta_agc]</span>
                             </label>
-                            <input type="text" id="field-data-consulta" data-redcap-field="data_primeira_consulta_agc" class="form-control date-masked-input" placeholder="DD/MM/AAAA" maxlength="10" value="05/12/2026">
+                            <input type="text" id="field-data-consulta" data-redcap-field="data_primeira_consulta_agc" class="form-control date-masked-input" placeholder="DD/MM/AAAA" maxlength="10" value="06/12/2026">
                         </div>
 
                         <div class="form-group col-span-2">
@@ -4041,7 +4043,7 @@
                         <!-- Data da Consulta / Atendimento -->
                         <div style="display:flex; align-items:center; gap:6px;" title="Data do Atendimento / Preenchimento da Consulta">
                             <label for="input-data-atendimento" style="font-size:12px; font-weight:700; color:var(--text-muted); white-space:nowrap;"><svg class="agc-icon" width="13" height="13" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg> Data Ref:</label>
-                            <input type="text" id="input-data-atendimento" class="form-control date-masked-input" placeholder="DD/MM/AAAA" maxlength="10" value="05/12/2026" style="width:130px; height:32px; font-size:12px;">
+                            <input type="text" id="input-data-atendimento" class="form-control date-masked-input" placeholder="DD/MM/AAAA" maxlength="10" value="06/12/2026" style="width:130px; height:32px; font-size:12px;">
                         </div>
 
                         <button type="button" class="btn btn-primary btn-sm" id="btn-add-parente" onclick="if(window.TabelaParentes){window.TabelaParentes.adicionarParente();}else if(typeof TabelaParentes!=='undefined'){TabelaParentes.adicionarParente();}">
@@ -4949,37 +4951,37 @@
 
     <!-- SCRIPTS DA APLICA&Ccedil;&Atilde;O (ORDEM RIGOROSA DE DEPEND&Ecirc;NCIAS) -->
     <!-- 1. Schema compilado do REDCap -->
-    <script src="assets/js/redcap_schema.js?v=1796519182"></script>
+    <script src="assets/js/redcap_schema.js?v=1796580853"></script>
     <!-- 2. Motor de Branching Logic -->
-    <script src="assets/js/branching_logic.js?v=1796519182"></script>
+    <script src="assets/js/branching_logic.js?v=1796580853"></script>
     <!-- 3. Contratos Can&ocirc;nicos REDCap + &Iacute;cones SVG + Cat&aacute;logo Cl&iacute;nico (Fonte Can&ocirc;nica shared/) -->
-    <script src="assets/shared/js/redcap_contracts.js?v=1796519182"></script>
-    <script src="assets/shared/js/agc_icons.js?v=1796519182"></script>
-    <script src="assets/shared/js/agc_shell.js?v=1796519182"></script>
-    <script src="assets/shared/js/agc_select.js?v=1796519182"></script>
-    <script src="assets/shared/js/catalogo_clinico.js?v=1796519182"></script>
+    <script src="assets/shared/js/redcap_contracts.js?v=1796580853"></script>
+    <script src="assets/shared/js/agc_icons.js?v=1796580853"></script>
+    <script src="assets/shared/js/agc_shell.js?v=1796580853"></script>
+    <script src="assets/shared/js/agc_select.js?v=1796580853"></script>
+    <script src="assets/shared/js/catalogo_clinico.js?v=1796580853"></script>
     <!-- 3.1 Motor de Renderiza&ccedil;&atilde;o de Heredogramas Cl&iacute;nicos (SVG &mdash; Fonte Can&ocirc;nica shared/) -->
-    <script src="assets/shared/js/heredograma.js?v=1796519182"></script>
+    <script src="assets/shared/js/heredograma.js?v=1796580853"></script>
     <!-- 4. Motor de Infer&ecirc;ncia CDSS NCCN Modular -->
-    <script src="assets/js/cdss_engine.js?v=1796519182"></script>
-    <script src="assets/js/cdss/renal.js?v=1796519182"></script>
-    <script src="assets/js/cdss/men.js?v=1796519182"></script>
+    <script src="assets/js/cdss_engine.js?v=1796580853"></script>
+    <script src="assets/js/cdss/renal.js?v=1796580853"></script>
+    <script src="assets/js/cdss/men.js?v=1796580853"></script>
     <!-- 5. Tabela de Parentes (Motor Can&ocirc;nico shared/ + Adaptador do Formul&aacute;rio) -->
-    <script src="assets/shared/js/tabela_core.js?v=1796519182"></script>
-    <script src="assets/js/tabela_adapter.js?v=1796519182"></script>
+    <script src="assets/shared/js/tabela_core.js?v=1796580853"></script>
+    <script src="assets/js/tabela_adapter.js?v=1796580853"></script>
     <!-- 6. Calibrador Oficial de Hist&oacute;ria Familiar para REDCap (7 Instrumentos hf_*) -->
-    <script src="assets/js/redcap_calibrador_hf.js?v=1796519182"></script>
+    <script src="assets/js/redcap_calibrador_hf.js?v=1796580853"></script>
     <!-- 6.1 Combobox Universal de Busca em Todos os Dropdowns -->
-    <script src="assets/js/searchable_select.js?v=1796519182"></script>
+    <script src="assets/js/searchable_select.js?v=1796580853"></script>
     <!-- 6.2 Base Local de Registros HC do REDCap (Valida&ccedil;&atilde;o Instant&acirc;nea de Duplicidade) -->
-    <script src="assets/js/registros_hc_redcap.js?v=1796519182"></script>
+    <script src="assets/js/registros_hc_redcap.js?v=1796580853"></script>
     <!-- 6.3 M&aacute;scara e Valida&ccedil;&atilde;o Inteligente Universal de Datas (DD/MM/AAAA) -->
-    <script src="assets/js/date_input.js?v=1796519182"></script>
+    <script src="assets/js/date_input.js?v=1796580853"></script>
     <!-- 7. Controlador Principal do Formul&aacute;rio -->
-    <script src="assets/js/formulario.js?v=1796519182"></script>
+    <script src="assets/js/formulario.js?v=1796580853"></script>
     <!-- 8. Ponte de Integra&ccedil;&atilde;o REDCap (CSV Bridge) -->
-    <script src="assets/js/redcap_header_5290.js?v=1796519182"></script>
-    <script src="assets/js/redcap_bridge.js?v=1796519182"></script>
+    <script src="assets/js/redcap_header_5290.js?v=1796580853"></script>
+    <script src="assets/js/redcap_bridge.js?v=1796580853"></script>
 
     <script>
         // Configura&ccedil;&atilde;o do Tema Escuro/Claro

@@ -1,0 +1,137 @@
+/*
+ * AGC Analytics — Padrão Canônico de Tags Técnicas e IDs Visuais
+ * Fonte Canônica Única (shared/css/agc-tags.css)
+ *
+ * Unifica a identidade visual (Claro/Escuro) de:
+ *  - IDs visuais de gráficos/KPIs/controles no Dashboard (.doc-id-pill, [data-doc-id]::after)
+ *  - Badges de ID no Catálogo Visual (docs/index.html -> .id-badge)
+ *  - Tags de variáveis REDCap no Formulário Clínico (.field-redcap-tag)
+ *  - Classe utilitária genérica (.agc-tech-tag) para novos módulos
+ */
+
+/* --- TOKENS DE TAGS TÉCNICAS (TEMA CLARO — PADRÃO) --- */
+:root {
+    --agc-tag-font: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --agc-tag-color: #0369a1;
+    --agc-tag-bg: rgba(14, 165, 233, 0.10);
+    --agc-tag-bg-solid: #e7f6fd;
+    --agc-tag-border: rgba(2, 132, 199, 0.28);
+    --agc-tag-shadow: 0 2px 5px rgba(2, 132, 199, 0.14);
+    --agc-tag-hover-bg: #0284c7;
+    --agc-tag-hover-color: #ffffff;
+    --agc-tag-hover-border: #0284c7;
+}
+
+/* --- TOKENS DE TAGS TÉCNICAS (TEMA ESCURO) --- */
+[data-theme="dark"],
+body.dark-mode {
+    --agc-tag-color: #38bdf8;
+    --agc-tag-bg: rgba(56, 189, 248, 0.14);
+    --agc-tag-bg-solid: #12263a;
+    --agc-tag-border: rgba(56, 189, 248, 0.36);
+    --agc-tag-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
+    --agc-tag-hover-bg: #0284c7;
+    --agc-tag-hover-color: #ffffff;
+    --agc-tag-hover-border: #38bdf8;
+}
+
+/* --- CLASSE UTILITÁRIA BASE (.agc-tech-tag) --- */
+.agc-tech-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--agc-tag-font);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    white-space: nowrap;
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: var(--agc-tag-color);
+    background: var(--agc-tag-bg);
+    border: 1px solid var(--agc-tag-border);
+    vertical-align: middle;
+    transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+/* --- FORMULÁRIO CLÍNICO: TAGS REDCAP (.field-redcap-tag) --- */
+.field-redcap-tag {
+    font-family: var(--agc-tag-font);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    line-height: 1.35;
+    color: var(--agc-tag-color);
+    background: var(--agc-tag-bg);
+    padding: 1px 5px;
+    border-radius: 5px;
+    border: 1px solid var(--agc-tag-border);
+    vertical-align: middle;
+}
+
+/* --- DASHBOARDS: PÍLULAS DE ID VISUAL (.doc-id-pill & ::after) --- */
+.doc-id-pill {
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-family: var(--agc-tag-font);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+    white-space: nowrap;
+    background: var(--agc-tag-bg-solid);
+    color: var(--agc-tag-color);
+    border: 1px solid var(--agc-tag-border);
+    box-shadow: var(--agc-tag-shadow);
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.doc-id-pill:hover {
+    transform: scale(1.06);
+    background: var(--agc-tag-hover-bg);
+    color: var(--agc-tag-hover-color);
+    border-color: var(--agc-tag-hover-border);
+}
+
+body.show-doc-ids button[data-doc-id]::after,
+body.show-doc-ids a[data-doc-id]::after {
+    content: attr(data-doc-id);
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-family: var(--agc-tag-font);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.3;
+    white-space: nowrap;
+    background: var(--agc-tag-bg-solid);
+    color: var(--agc-tag-color);
+    border: 1px solid var(--agc-tag-border);
+    box-shadow: var(--agc-tag-shadow);
+}
+
+/* --- CATÁLOGO VISUAL (Dashboards/docs/index.html): BADGE DE ID (.id-badge) --- */
+.id-badge {
+    font-family: var(--agc-tag-font);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: var(--agc-tag-bg);
+    color: var(--agc-tag-color);
+    border: 1px solid var(--agc-tag-border);
+    cursor: pointer;
+    transition: transform 0.15s ease, background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.id-badge:hover {
+    transform: scale(1.05);
+    background: var(--agc-tag-hover-bg);
+    color: var(--agc-tag-hover-color);
+    border-color: var(--agc-tag-hover-border);
+}

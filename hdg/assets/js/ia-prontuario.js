@@ -1,6 +1,6 @@
 /**
  * AGC Analytics — Construtor de Heredogramas (Versão Estática GitHub Pages)
- * Compilado em: 2026-12-05 22:06:23
+ * Compilado em: 2026-12-06 15:14:14
  */
 window.AGC_BUILD_TARGET = 'github_pages';
 
