@@ -40,6 +40,23 @@ const RedcapBridge = {
             };
         }
 
+        const btnImportCsv = document.getElementById('btn-importar-csv-redcap');
+        const inputImportCsv = document.getElementById('input-importar-csv-redcap');
+        if (btnImportCsv && inputImportCsv) {
+            btnImportCsv.onclick = (e) => {
+                e.preventDefault();
+                inputImportCsv.value = '';
+                inputImportCsv.click();
+            };
+            inputImportCsv.onchange = (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (file) {
+                    this.importarArquivoCSV(file);
+                }
+                inputImportCsv.value = '';
+            };
+        }
+
         const btnExportCsv = document.getElementById('btn-exportar-csv-redcap');
         if (btnExportCsv) {
             btnExportCsv.onclick = (e) => {
@@ -513,14 +530,16 @@ const RedcapBridge = {
         const diags = [];
         for (let i = 1; i <= 6; i++) {
             const primCode = raw[`primario_${i}`];
-            if (primCode && primCode !== '') {
-                const idade = raw[`idade_${i}`] ? parseInt(raw[`idade_${i}`], 10) : null;
-                // Traduz código de tumor primário probando
+            if (primCode && String(primCode).trim() !== '') {
+                const idadeRaw = raw[`idade_dx_tumor${i}`] ?? raw[`idade_${i}`];
+                const idade = (idadeRaw !== undefined && idadeRaw !== null && String(idadeRaw).trim() !== '')
+                    ? parseInt(idadeRaw, 10)
+                    : null;
                 const descTumor = this.traduzirPrimarioProbando(primCode, raw, i);
                 diags.push({
                     tumor: descTumor,
-                    codigo: primCode,
-                    idade: idade,
+                    codigo: String(primCode).trim(),
+                    idade: Number.isNaN(idade) ? null : idade,
                     outro: ''
                 });
             }
@@ -529,22 +548,592 @@ const RedcapBridge = {
     },
 
     traduzirPrimarioProbando: function(code, raw, idx) {
-        const mapa = {
+        const codeStr = String(code).trim();
+        // 1. Consulta o dicionário oficial sincronizado do REDCap (window.REDCAP_SCHEMA)
+        const schemaChoices = window.REDCAP_SCHEMA?.fields?.primario_1?.choices;
+        if (Array.isArray(schemaChoices)) {
+            const hit = schemaChoices.find(c => String(c.code ?? c.value ?? '') === codeStr);
+            if (hit && hit.label) return String(hit.label).trim();
+        } else if (schemaChoices && schemaChoices[codeStr]) {
+            const entry = schemaChoices[codeStr];
+            if (typeof entry === 'string') return entry.trim();
+            if (entry && entry.label) return String(entry.label).trim();
+        }
+        // 2. Fallback no próprio <select id="field-primario-1"> do DOM
+        const selPrim = document.getElementById('field-primario-1');
+        if (selPrim) {
+            const opt = Array.from(selPrim.options).find(o => String(o.value) === codeStr);
+            if (opt && opt.textContent) {
+                return opt.textContent.replace(/^\d+,\s*/, '').trim();
+            }
+        }
+        const mapaFallback = {
+            '7': 'Câncer de Cólon',
+            '11': 'Câncer de Endométrio',
+            '12': 'Câncer de Estômago',
             '16': 'Câncer de Mama',
-            '23': 'Câncer de Cólon',
-            '24': 'Câncer de Reto',
-            '7': 'Câncer de Ovário',
+            '20': 'Melanoma',
+            '23': 'Câncer de Ovário',
+            '24': 'Câncer de Pâncreas Exócrino',
             '28': 'Câncer de Próstata',
-            '30': 'Câncer de Pâncreas',
+            '30': 'Câncer de Reto',
             '31': 'Câncer de Rim',
-            '1': 'Melanoma',
-            '17': 'Câncer de Endométrio',
-            '18': 'Câncer de Colo do Útero',
-            '3': 'Câncer Gástrico',
-            '25': 'Tumor de SNC',
-            '111': 'Sarcoma'
+            '45': 'Câncer de Peritônio / Tuba Uterina',
+            '47': 'Tumor filoides maligno'
         };
-        return mapa[String(code)] || `Neoplasia primária (cód ${code})`;
+        return mapaFallback[codeStr] || `Neoplasia primária (cód ${codeStr})`;
+    },
+
+    /**
+     * Parser RFC-4180 de CSV 100% client-side com detecção automática de delimitador (',' ou ';')
+     * Suporta UTF-8 BOM, aspas escapadas (""), quebras de linha em campos de texto e múltiplas linhas.
+     */
+    parsearTextoCSV: function(texto) {
+        if (!texto || typeof texto !== 'string') return { headers: [], rows: [] };
+        const limpo = texto.replace(/^\uFEFF/, '');
+        if (!limpo.trim()) return { headers: [], rows: [] };
+
+        // Detecta delimitador na primeira linha (fora de aspas)
+        let emAspasDetect = false;
+        let contVirgula = 0;
+        let contPontoVirgula = 0;
+        for (let i = 0; i < limpo.length; i++) {
+            const ch = limpo[i];
+            if (ch === '"') {
+                emAspasDetect = !emAspasDetect;
+            } else if (!emAspasDetect && (ch === '\n' || ch === '\r')) {
+                break;
+            } else if (!emAspasDetect) {
+                if (ch === ',') contVirgula++;
+                else if (ch === ';') contPontoVirgula++;
+            }
+        }
+        const delim = (contPontoVirgula > contVirgula) ? ';' : ',';
+
+        const matriz = [];
+        let linhaAtual = [];
+        let campoAtual = '';
+        let emAspas = false;
+
+        for (let i = 0; i < limpo.length; i++) {
+            const ch = limpo[i];
+            const prox = limpo[i + 1];
+
+            if (emAspas) {
+                if (ch === '"') {
+                    if (prox === '"') {
+                        campoAtual += '"';
+                        i++;
+                    } else {
+                        emAspas = false;
+                    }
+                } else {
+                    campoAtual += ch;
+                }
+            } else {
+                if (ch === '"') {
+                    emAspas = true;
+                } else if (ch === delim) {
+                    linhaAtual.push(campoAtual);
+                    campoAtual = '';
+                } else if (ch === '\r' || ch === '\n') {
+                    if (ch === '\r' && prox === '\n') i++;
+                    linhaAtual.push(campoAtual);
+                    campoAtual = '';
+                    if (linhaAtual.some(c => c.trim() !== '')) {
+                        matriz.push(linhaAtual);
+                    }
+                    linhaAtual = [];
+                } else {
+                    campoAtual += ch;
+                }
+            }
+        }
+        if (campoAtual.length > 0 || linhaAtual.length > 0) {
+            linhaAtual.push(campoAtual);
+            if (linhaAtual.some(c => c.trim() !== '')) {
+                matriz.push(linhaAtual);
+            }
+        }
+
+        if (matriz.length < 1) return { headers: [], rows: [] };
+
+        const headers = matriz[0].map(h => String(h || '').replace(/^\uFEFF/, '').trim());
+        const rows = [];
+        for (let r = 1; r < matriz.length; r++) {
+            const cols = matriz[r];
+            const obj = {};
+            let temAlgumDado = false;
+            for (let c = 0; c < headers.length; c++) {
+                const key = headers[c];
+                if (!key) continue;
+                const val = cols[c] !== undefined ? String(cols[c]).trim() : '';
+                obj[key] = val;
+                if (val !== '') temAlgumDado = true;
+            }
+            if (temAlgumDado) rows.push(obj);
+        }
+
+        return { headers, rows };
+    },
+
+    /**
+     * Reconstrói a Tabela de Parentes (94 familiares dos 7 instrumentos hf_*) 100% client-side
+     * a partir de um registro bruto CSV do REDCap (paridade 1:1 com api/redcap_bridge.php).
+     */
+    reconstruirParentesDoRaw: function(raw) {
+        const contracts = window.AGC_REDCAP_CONTRACTS || null;
+        const tumoresFem = {};
+        if (contracts && Array.isArray(contracts.tumores_hf_feminino)) {
+            contracts.tumores_hf_feminino.forEach(item => {
+                if (!item.isStatus && item.code !== undefined) {
+                    tumoresFem[String(item.code)] = item.label;
+                }
+            });
+        } else {
+            Object.assign(tumoresFem, {
+                '0': 'Câncer de endométrio', '1': 'Câncer de pulmão', '2': 'Melanoma', '4': 'Câncer renal',
+                '5': 'Câncer de mama', '6': 'Câncer de ovário', '7': 'Câncer colorretal', '8': 'Câncer de pâncreas',
+                '9': 'Linfoma ou leucemia', '10': 'Outro câncer', '11': 'Síndrome de Cowden',
+                '12': 'Síndrome de Bannayan-Riley-Ruvalcaba', '13': 'Câncer epitelial peritoneal / trompas de Falópio',
+                '14': 'Osteossarcoma', '15': 'Sarcoma de partes moles', '16': 'Tumor de SNC',
+                '17': 'Carcinoma adrenocortical', '18': 'Câncer gástrico', '19': 'Polipose juvenil',
+                '20': 'Síndrome de Peutz-Jeghers', '21': 'Síndrome de von Hippel-Lindau (VHL)',
+                '22': 'Câncer de intestino delgado', '23': 'Carcinoma urotelial', '24': 'Carcinoma / adenoma sebáceo',
+                '25': 'Câncer de vias biliares', '26': 'Ceratoacantoma'
+            });
+        }
+
+        const excluirMasc = (contracts && contracts.regra_sexo_masculino && Array.isArray(contracts.regra_sexo_masculino.excluir_codigos))
+            ? contracts.regra_sexo_masculino.excluir_codigos.map(String)
+            : ['0'];
+        const sobrescreverMasc = (contracts && contracts.regra_sexo_masculino && contracts.regra_sexo_masculino.sobrescrever)
+            ? contracts.regra_sexo_masculino.sobrescrever
+            : { '6': { label: 'Câncer de próstata' } };
+
+        const tumoresMasc = {};
+        Object.keys(tumoresFem).forEach(cod => {
+            if (excluirMasc.includes(cod)) return;
+            tumoresMasc[cod] = (sobrescreverMasc[cod] && sobrescreverMasc[cod].label)
+                ? sobrescreverMasc[cod].label
+                : tumoresFem[cod];
+        });
+
+        // Mapa canônico dos 94 prefixos de familiares (respeitando assimetrias son/sons, b_g_son/g_son, b_g_dghtr/g_dghtr)
+        const prefixMap = [
+            { prefix: 'dad',  parentesco: 'Pai',          sexo: 'M', grau: '1°', codA: 'B1', codB: 0, codC: 0 },
+            { prefix: 'mom',  parentesco: 'Mãe',          sexo: 'F', grau: '1°', codA: 'C1', codB: 0, codC: 0 },
+            { prefix: 'pgpa', parentesco: 'Avô Paterno',  sexo: 'M', grau: '2°', codA: 'D1', codB: 0, codC: 0 },
+            { prefix: 'pgma', parentesco: 'Avó Paterna',  sexo: 'F', grau: '2°', codA: 'E1', codB: 0, codC: 0 },
+            { prefix: 'mgpa', parentesco: 'Avô Materno',  sexo: 'M', grau: '2°', codA: 'F1', codB: 0, codC: 0 },
+            { prefix: 'mgma', parentesco: 'Avó Materna',  sexo: 'F', grau: '2°', codA: 'G1', codB: 0, codC: 0 }
+        ];
+
+        for (let i = 1; i <= 4; i++) {
+            prefixMap.push({ prefix: `bro${i}`,         parentesco: 'Irmão',                   sexo: 'M', grau: '1°', codA: `A${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `sis${i}`,         parentesco: 'Irmã',                    sexo: 'F', grau: '1°', codA: `A${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `sons${i}`,        parentesco: 'Filho',                   sexo: 'M', grau: '1°', codA: 'A1',        codB: i, codC: 0, histKey: `son${i}_history` });
+            prefixMap.push({ prefix: `dghtr${i}`,       parentesco: 'Filha',                   sexo: 'F', grau: '1°', codA: 'A1',        codB: i, codC: 0 });
+
+            prefixMap.push({ prefix: `puncle${i}`,      parentesco: 'Tio Paterno',             sexo: 'M', grau: '2°', codA: `B${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `paunt${i}`,       parentesco: 'Tia Paterna',             sexo: 'F', grau: '2°', codA: `B${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `muncle${i}`,      parentesco: 'Tio Materno',             sexo: 'M', grau: '2°', codA: `C${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `maunt${i}`,       parentesco: 'Tia Materna',             sexo: 'F', grau: '2°', codA: `C${i + 1}`, codB: 0, codC: 0 });
+
+            prefixMap.push({ prefix: `mnephew${i}`,     parentesco: 'Sobrinho',                sexo: 'M', grau: '2°', codA: 'A2',        codB: i, codC: 0 });
+            prefixMap.push({ prefix: `mniece${i}`,      parentesco: 'Sobrinha',                sexo: 'F', grau: '2°', codA: 'A2',        codB: i, codC: 0 });
+            prefixMap.push({ prefix: `g_son${i}`,       parentesco: 'Neto',                    sexo: 'M', grau: '2°', codA: 'A1',        codB: 1, codC: i, histKey: `b_g_son${i}_history` });
+            prefixMap.push({ prefix: `g_dghtr${i}`,     parentesco: 'Neta',                    sexo: 'F', grau: '2°', codA: 'A1',        codB: 1, codC: i, histKey: `b_g_dghtr${i}_history` });
+
+            prefixMap.push({ prefix: `m_h_bro${i}`,     parentesco: 'Meio-irmão Materno',      sexo: 'M', grau: '2°', codA: `C${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `m_h_sis${i}`,     parentesco: 'Meia-irmã Materna',       sexo: 'F', grau: '2°', codA: `C${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `p_h_bro${i}`,     parentesco: 'Meio-irmão Paterno',      sexo: 'M', grau: '2°', codA: `B${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `p_h_sis${i}`,     parentesco: 'Meia-irmã Paterna',       sexo: 'F', grau: '2°', codA: `B${i + 1}`, codB: 0, codC: 0 });
+
+            prefixMap.push({ prefix: `d3_p_male${i}`,   parentesco: 'Parente 3° Grau Paterno', sexo: 'M', grau: '3°', codA: `D${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `d3_p_female${i}`, parentesco: 'Parente 3° Grau Paterno', sexo: 'F', grau: '3°', codA: `D${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `d3_m_male${i}`,   parentesco: 'Parente 3° Grau Materno', sexo: 'M', grau: '3°', codA: `F${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `d3_m_female${i}`, parentesco: 'Parente 3° Grau Materno', sexo: 'F', grau: '3°', codA: `F${i + 1}`, codB: 0, codC: 0 });
+            prefixMap.push({ prefix: `gg_sons${i}`,     parentesco: 'Bisneto',                 sexo: 'M', grau: '3°', codA: 'A1',        codB: 0, codC: i });
+            prefixMap.push({ prefix: `gg_dghtr${i}`,    parentesco: 'Bisneta',                 sexo: 'F', grau: '3°', codA: 'A1',        codB: 0, codC: i });
+        }
+
+        const parentes = [];
+        prefixMap.forEach(meta => {
+            const prefix = meta.prefix;
+            const histKey = meta.histKey || `${prefix}_history`;
+            const historyVal = String(raw[histKey] ?? '').trim();
+
+            const diags = [];
+            const catTumores = meta.sexo === 'F' ? tumoresFem : tumoresMasc;
+
+            Object.keys(catTumores).forEach(code => {
+                const chkKey = `${prefix}_med___${code}`;
+                const chkVal = String(raw[chkKey] ?? '').trim();
+                if (chkVal === '1') {
+                    const ageRaw = raw[`${prefix}_med${code}`];
+                    const idadeNum = (ageRaw !== undefined && ageRaw !== null && String(ageRaw).trim() !== '')
+                        ? parseInt(ageRaw, 10)
+                        : null;
+                    const outroTexto = (code === '10' && raw[`${prefix}_othercan`])
+                        ? String(raw[`${prefix}_othercan`]).trim()
+                        : '';
+                    diags.push({
+                        tumor: catTumores[code],
+                        codigo: code,
+                        code: code,
+                        idade: Number.isNaN(idadeNum) ? null : idadeNum,
+                        outro: outroTexto,
+                        outroTexto: outroTexto
+                    });
+                }
+            });
+
+            if (diags.length === 0) {
+                if (historyVal === '0') {
+                    diags.push({ tumor: 'Histórico desconhecido', codigo: 'HIST_DESC', idade: null, outro: '' });
+                } else if (historyVal === '1') {
+                    diags.push({ tumor: 'Sem histórico', codigo: 'SEM_HIST', idade: null, outro: '' });
+                }
+            }
+
+            let parentescoNome = meta.parentesco;
+            let codA = meta.codA;
+            let codB = meta.codB;
+            let codC = meta.codC;
+
+            if (prefix.startsWith('d3_')) {
+                const specRaw = String(raw[`${prefix}_spec`] ?? '').trim();
+                if (specRaw !== '') {
+                    const specCode = parseInt(specRaw, 10);
+                    const isPaterno = prefix.includes('_p_');
+                    const mIdx = prefix.match(/(\d+)$/);
+                    const idxNum = mIdx ? parseInt(mIdx[1], 10) : 1;
+
+                    if (meta.sexo === 'F') {
+                        if (specCode === 1) {
+                            parentescoNome = isPaterno ? 'Bisavó Paterna' : 'Bisavó Materna';
+                            codA = isPaterno ? 'I1' : 'M1'; codB = 0;
+                        } else if (specCode === 3) {
+                            parentescoNome = isPaterno ? 'Prima Paterna' : 'Prima Materna';
+                            codA = isPaterno ? `B${idxNum + 1}` : `C${idxNum + 1}`; codB = 1;
+                        } else if (specCode === 5) {
+                            parentescoNome = isPaterno ? 'Tia-Avó Paterna' : 'Tia-Avó Materna';
+                            codA = isPaterno ? `D${idxNum + 1}` : `F${idxNum + 1}`; codB = 0;
+                        }
+                    } else if (meta.sexo === 'M') {
+                        if (specCode === 0) {
+                            parentescoNome = isPaterno ? 'Bisavô Paterno' : 'Bisavô Materno';
+                            codA = isPaterno ? 'H1' : 'L1'; codB = 0;
+                        } else if (specCode === 2) {
+                            parentescoNome = isPaterno ? 'Primo Paterno' : 'Primo Materno';
+                            codA = isPaterno ? `B${idxNum + 1}` : `C${idxNum + 1}`; codB = 1;
+                        } else if (specCode === 4) {
+                            parentescoNome = isPaterno ? 'Tio-Avô Paterno' : 'Tio-Avô Materno';
+                            codA = isPaterno ? `D${idxNum + 1}` : `F${idxNum + 1}`; codB = 0;
+                        }
+                    }
+                }
+            } else if (prefix.startsWith('gg_')) {
+                const specRaw = String(raw[`${prefix}_spec`] ?? '').trim();
+                if (specRaw !== '') {
+                    const specCode = parseInt(specRaw, 10);
+                    const mIdx = prefix.match(/(\d+)$/);
+                    const idxNum = mIdx ? parseInt(mIdx[1], 10) : 1;
+                    if (prefix.startsWith('gg_sons')) {
+                        if (specCode === 0) { parentescoNome = 'Bisneto'; codA = 'A1'; codB = 0; codC = idxNum; }
+                        else if (specCode === 2) { parentescoNome = 'Sobrinho-Neto'; codA = 'A2'; codB = 1; codC = idxNum; }
+                    } else if (prefix.startsWith('gg_dghtr')) {
+                        if (specCode === 1) { parentescoNome = 'Bisneta'; codA = 'A1'; codB = 0; codC = idxNum; }
+                        else if (specCode === 3) { parentescoNome = 'Sobrinha-Neta'; codA = 'A2'; codB = 1; codC = idxNum; }
+                    }
+                }
+            }
+
+            const vitalVal = String(raw[`${prefix}_vital`] ?? '').trim();
+            if (['0', '1', '2'].includes(historyVal) || diags.length > 0 || vitalVal !== '') {
+                parentes.push({
+                    id: `par_${prefix}`,
+                    prefix: prefix,
+                    codA: codA,
+                    codB: codB,
+                    codC: codC,
+                    parentesco: parentescoNome,
+                    sexo: meta.sexo,
+                    grau: meta.grau,
+                    vivo: vitalVal === '2' ? '0' : '1',
+                    idade_obito: raw[`${prefix}_vital_age`] || null,
+                    diags: diags,
+                    history_code: historyVal !== '' ? historyVal : (diags.length > 0 ? '2' : '')
+                });
+            }
+        });
+
+        return parentes;
+    },
+
+    /**
+     * Limpa os controles do formulário antes de importar um novo arquivo CSV
+     */
+    resetarFormularioParaImportacao: function() {
+        document.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+            if (cb.id === 'toggle-tags-redcap') return;
+            cb.checked = false;
+        });
+        document.querySelectorAll('input[type="radio"]').forEach(r => {
+            r.checked = false;
+        });
+        document.querySelectorAll('select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="button"]):not([type="submit"]), textarea').forEach(ctrl => {
+            if (ctrl.id === 'busca-paciente-redcap' || ctrl.id === 'inspector-busca' || ctrl.id === 'busca-paciente-input') return;
+            if (ctrl.classList && (ctrl.classList.contains('searchable-select-input') || ctrl.classList.contains('parentesco-combobox-input'))) return;
+            ctrl.value = '';
+        });
+    },
+
+    /**
+     * Lê um arquivo CSV selecionado pelo usuário (UTF-8 com fallback ISO-8859-1)
+     * e importa o paciente (ou abre seletor se o CSV contiver múltiplos registros).
+     */
+    importarArquivoCSV: function(file) {
+        const lerComo = (encoding, onDone) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => onDone(String(ev.target.result || ''));
+            reader.onerror = () => {
+                if (window.FormularioClinico && FormularioClinico.mostrarToast) {
+                    FormularioClinico.mostrarToast('Erro ao ler o arquivo CSV selecionado.', 'alert-triangle');
+                }
+            };
+            reader.readAsText(file, encoding);
+        };
+
+        const processarTexto = (texto) => {
+            const { headers, rows } = this.parsearTextoCSV(texto);
+            if (!headers.length || !rows.length) {
+                if (window.FormularioClinico && FormularioClinico.mostrarToast) {
+                    FormularioClinico.mostrarToast('Nenhum registro válido encontrado no CSV.', 'alert-triangle');
+                } else {
+                    alert('Nenhum registro válido encontrado no CSV.');
+                }
+                return;
+            }
+
+            if (rows.length === 1) {
+                this.importarRegistroCSV(rows[0], headers, file.name);
+            } else {
+                this.abrirModalSelecaoCSV(rows, headers, file.name);
+            }
+        };
+
+        lerComo('UTF-8', (txtUtf8) => {
+            // Se houver caracteres corrompidos típicos de ANSI/Windows-1252, relê como ISO-8859-1
+            if (txtUtf8.includes('\uFFFD')) {
+                lerComo('ISO-8859-1', processarTexto);
+            } else {
+                processarTexto(txtUtf8);
+            }
+        });
+    },
+
+    /**
+     * Modal leve para escolher qual paciente importar quando o CSV contém múltiplas linhas
+     */
+    abrirModalSelecaoCSV: function(rows, headers, fileName) {
+        const existente = document.getElementById('modal-selecao-csv-import');
+        if (existente) existente.remove();
+
+        const overlay = document.createElement('div');
+        overlay.id = 'modal-selecao-csv-import';
+        overlay.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9999; display:flex; align-items:center; justify-content:center; padding:16px;';
+
+        const card = document.createElement('div');
+        card.style.cssText = 'background:var(--bg-card, #ffffff); color:var(--text-main, #0f172a); border:1px solid var(--border-color, #cbd5e1); border-radius:12px; width:100%; max-width:560px; max-height:80vh; display:flex; flex-direction:column; box-shadow:0 20px 45px rgba(0,0,0,0.28); overflow:hidden;';
+
+        card.innerHTML = `
+            <div style="padding:14px 18px; border-bottom:1px solid var(--border-color, #e2e8f0); display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                    <strong style="font-size:15px;">Selecionar Paciente do CSV (${rows.length} registros)</strong>
+                    <div style="font-size:12px; color:var(--text-muted, #64748b); margin-top:2px;">${fileName}</div>
+                </div>
+                <button type="button" id="btn-fechar-modal-csv-import" class="btn btn-secondary btn-sm">&times;</button>
+            </div>
+            <div style="padding:12px 18px; border-bottom:1px solid var(--border-color, #e2e8f0);">
+                <input type="text" id="filtro-modal-csv-import" class="form-control" placeholder="Filtrar por record_id, nome ou HC..." autocomplete="off">
+            </div>
+            <div id="lista-modal-csv-import" style="overflow-y:auto; padding:8px 12px; flex:1; display:flex; flex-direction:column; gap:6px;"></div>
+        `;
+
+        overlay.appendChild(card);
+        document.body.appendChild(overlay);
+
+        const listaEl = card.querySelector('#lista-modal-csv-import');
+        const filtroEl = card.querySelector('#filtro-modal-csv-import');
+        const fechar = () => overlay.remove();
+        card.querySelector('#btn-fechar-modal-csv-import').onclick = fechar;
+        overlay.onclick = (e) => { if (e.target === overlay) fechar(); };
+
+        const renderLista = (termo = '') => {
+            const t = termo.toLowerCase().trim();
+            listaEl.innerHTML = '';
+            const filtradas = rows.filter(r => {
+                if (!t) return true;
+                const rec = String(r.record_id || '').toLowerCase();
+                const nome = `${r.nome || ''} ${r.sobrenome || ''}`.toLowerCase();
+                const hc = String(r.registrohc || '').toLowerCase();
+                return rec.includes(t) || nome.includes(t) || hc.includes(t);
+            });
+
+            filtradas.slice(0, 120).forEach(r => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.style.cssText = 'text-align:left; padding:10px 12px; border:1px solid var(--border-color, #e2e8f0); border-radius:8px; background:var(--bg-body, #f8fafc); color:var(--text-main, #0f172a); cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px;';
+                const nomeFull = trimStr(`${r.nome || ''} ${r.sobrenome || ''}`) || `Paciente #${r.record_id || '?'}`;
+                const hc = r.registrohc || 'S/N';
+                btn.innerHTML = `<span><strong>#${r.record_id || '?'}</strong> — ${nomeFull}</span><span style="font-size:12px; color:var(--text-muted, #64748b);">HC: ${hc}</span>`;
+                btn.onclick = () => {
+                    fechar();
+                    this.importarRegistroCSV(r, headers, fileName);
+                };
+                listaEl.appendChild(btn);
+            });
+
+            if (filtradas.length === 0) {
+                listaEl.innerHTML = '<div style="padding:16px; text-align:center; color:var(--text-muted, #64748b); font-size:13px;">Nenhum registro corresponde ao filtro.</div>';
+            }
+        };
+
+        filtroEl.oninput = (e) => renderLista(e.target.value);
+        renderLista();
+        setTimeout(() => filtroEl.focus(), 50);
+    },
+
+    /**
+     * Aplica um registro CSV no formulário com retrocompatibilidade total:
+     * - Ignora e descarta colunas removidas/legadas/calc que não pertencem mais ao REDCap 3547 (ex.: mama_men_35)
+     * - Restaura todos os campos das abas clínicas + reconstrói todos os 94 familiares na Tabela de Parentes
+     * - Ao reexportar, gera um CSV 100% compatível com o REDCap atual
+     */
+    importarRegistroCSV: function(rawRow, headers, fileName = 'arquivo.csv') {
+        try {
+            window._isBatchLoading = true;
+
+            const validHeaderSet = (Array.isArray(window.REDCAP_HEADER_5290) && window.REDCAP_HEADER_5290.length > 0)
+                ? new Set(window.REDCAP_HEADER_5290)
+                : null;
+
+            const calcFieldsSet = new Set();
+            if (window.REDCAP_SCHEMA && window.REDCAP_SCHEMA.fields) {
+                Object.keys(window.REDCAP_SCHEMA.fields).forEach(fn => {
+                    if (window.REDCAP_SCHEMA.fields[fn].type === 'calc') {
+                        calcFieldsSet.add(fn);
+                    }
+                });
+            }
+
+            const rawSanitizado = {};
+            const colunasLegadasRemovidas = [];
+            const colunasCalcIgnoradas = [];
+            let camposPreenchidos = 0;
+
+            Object.keys(rawRow).forEach(col => {
+                const val = rawRow[col];
+                if (validHeaderSet && !validHeaderSet.has(col)) {
+                    if (calcFieldsSet.has(col)) {
+                        colunasCalcIgnoradas.push(col);
+                    } else {
+                        colunasLegadasRemovidas.push(col);
+                    }
+                    return;
+                }
+                rawSanitizado[col] = val;
+                if (val !== '' && val !== null && val !== undefined) {
+                    camposPreenchidos++;
+                }
+            });
+
+            // Salva SOMENTE o registro sanitizado (garante que colunas removidas como mama_men_35 NÃO retornem ao exportar!)
+            this.ultimoRawCarregado = rawSanitizado;
+            this.ultimoRedcapCalc = {};
+
+            // 1. Limpa formulário atual e aplica os dados do CSV
+            this.resetarFormularioParaImportacao();
+            this.aplicarDadosRawNoFormulario(rawSanitizado);
+
+            // 2. Reconstrói Tabela de Parentes (Aba 4) e Heredograma (Aba 7)
+            const parentesReconstruidos = this.reconstruirParentesDoRaw(rawSanitizado);
+            if (window.TabelaParentes) {
+                const probando = {
+                    id: 'proband_A1',
+                    codA: 'A1',
+                    codB: 0,
+                    codC: 0,
+                    parentesco: 'Probando (Paciente)',
+                    sexo: (rawSanitizado['sex'] === '1' ? 'F' : (rawSanitizado['sex'] === '2' ? 'M' : '—')),
+                    idade: rawSanitizado['idade_inclusao'] ? parseInt(rawSanitizado['idade_inclusao'], 10) : null,
+                    anoNasc: rawSanitizado['dob'] ? parseInt(String(rawSanitizado['dob']).substring(0, 4), 10) : null,
+                    vivo: '1',
+                    idade_obito: null,
+                    diags: this.extrairDiagnosticosProbando(rawSanitizado),
+                    history_code: '2'
+                };
+
+                const outrosParentes = parentesReconstruidos.filter(par => {
+                    const isProb = (par.codA || '').toUpperCase().trim() === 'A1' &&
+                                   (parseInt(par.codB, 10) || 0) === 0 &&
+                                   (parseInt(par.codC, 10) || 0) === 0;
+                    return !isProb;
+                });
+
+                TabelaParentes.parentes = [probando, ...outrosParentes];
+                if (typeof TabelaParentes.renderizarTabela === 'function') TabelaParentes.renderizarTabela();
+                if (typeof TabelaParentes.sincronizarHeredograma === 'function') TabelaParentes.sincronizarHeredograma();
+            }
+
+            // 3. Atualiza Patient Banner e dropdowns customizados
+            this.atualizarBannerPaciente(rawSanitizado);
+            if (window.AgcSelect && typeof window.AgcSelect.refresh === 'function') {
+                window.AgcSelect.refresh();
+            }
+
+            // 4. Recalcula Branching Logic, CDSS, Painéis de Status e salva rascunho
+            const recId = rawSanitizado['record_id'] || '1';
+            const nomePac = trimStr(`${rawSanitizado['nome'] || ''} ${rawSanitizado['sobrenome'] || ''}`);
+            setTimeout(() => {
+                try {
+                    if (window.RedcapBranching) RedcapBranching.evalAll();
+                    if (window.AgcSelect && typeof window.AgcSelect.refresh === 'function') window.AgcSelect.refresh();
+                    if (window.FormularioClinico) {
+                        FormularioClinico.executarCdss();
+                        if (typeof FormularioClinico.atualizarAuditoriaCampos === 'function') FormularioClinico.atualizarAuditoriaCampos();
+                        if (typeof FormularioClinico.atualizarBmi === 'function') FormularioClinico.atualizarBmi();
+                        if (typeof FormularioClinico.atualizarTodosPaineisStatus === 'function') FormularioClinico.atualizarTodosPaineisStatus();
+                        if (typeof FormularioClinico.salvarRascunho === 'function') FormularioClinico.salvarRascunho(false);
+
+                        let msg = `✓ CSV importado: #${recId}${nomePac ? ' (' + nomePac + ')' : ''} • ${parentesReconstruidos.length} parente(s)`;
+                        const totalIgn = colunasLegadasRemovidas.length + colunasCalcIgnoradas.length;
+                        if (totalIgn > 0) {
+                            const amostras = colunasLegadasRemovidas.slice(0, 3);
+                            const sufixo = amostras.length > 0 ? ` (ex.: ${amostras.join(', ')})` : '';
+                            msg += ` • ${totalIgn} col. legadas/calc ignoradas${sufixo}`;
+                        }
+                        FormularioClinico.mostrarToast(msg);
+                    }
+                } finally {
+                    window._isBatchLoading = false;
+                }
+            }, 150);
+
+            if (colunasLegadasRemovidas.length > 0) {
+                console.info('[RedcapBridge] Importação CSV retrocompatível — colunas legadas/removidas ignoradas:', colunasLegadasRemovidas);
+            }
+        } catch (err) {
+            window._isBatchLoading = false;
+            console.error('Erro ao importar CSV REDCap:', err);
+            if (window.FormularioClinico && FormularioClinico.mostrarToast) {
+                FormularioClinico.mostrarToast('Falha ao importar o arquivo CSV.', 'alert-triangle');
+            } else {
+                alert('Falha ao importar o arquivo CSV: ' + err.message);
+            }
+        }
     },
 
     aplicarDadosRawNoFormulario: function(raw) {
@@ -624,7 +1213,7 @@ const RedcapBridge = {
                 if (field && raw[field] !== undefined && raw[field] !== null) {
                     let valRaw = raw[field];
                     // Converte data ISO do REDCap para formato brasileiro DD/MM/AAAA nos campos com máscara
-                    if (ctrl.classList.contains('date-masked-input') || ctrl.getAttribute('data-is-date') === 'true' || ['dob', 'data_altura', 'data_peso', 'data_exame_molecular', 'data_primeira_consulta_agc', 'date_death', 'last_followup'].includes(field)) {
+                    if (ctrl.classList.contains('date-masked-input') || ctrl.getAttribute('data-is-date') === 'true' || ['dob', 'data_altura', 'data_peso', 'data_pedido_exame', 'data_exame_molecular', 'data_pos_teste', 'data_encaminhamento', 'data_primeira_consulta_agc', 'date_death', 'last_followup'].includes(field)) {
                         if (window.AGCDateInput && typeof window.AGCDateInput.formatToBr === 'function') {
                             valRaw = window.AGCDateInput.formatToBr(valRaw);
                         }
@@ -832,7 +1421,7 @@ const RedcapBridge = {
             if (el.value !== '' && el.value !== null && el.value !== undefined) {
                 let valStr = String(el.value).trim();
                 // Converte campos com máscara brasileira DD/MM/AAAA para ISO AAAA-MM-DD exigido pelo REDCap
-                if (el.classList.contains('date-masked-input') || el.getAttribute('data-is-date') === 'true' || ['dob', 'data_altura', 'data_peso', 'data_exame_molecular', 'data_primeira_consulta_agc', 'date_death', 'last_followup'].includes(fieldName)) {
+                if (el.classList.contains('date-masked-input') || el.getAttribute('data-is-date') === 'true' || ['dob', 'data_altura', 'data_peso', 'data_pedido_exame', 'data_exame_molecular', 'data_pos_teste', 'data_encaminhamento', 'data_primeira_consulta_agc', 'date_death', 'last_followup'].includes(fieldName)) {
                     if (window.AGCDateInput && typeof window.AGCDateInput.formatToIso === 'function') {
                         valStr = window.AGCDateInput.formatToIso(valStr) || valStr;
                     }
@@ -930,7 +1519,16 @@ const RedcapBridge = {
 
             // 1. MODO CLIENT-SIDE NATIVO (100% no navegador, sem necessidade de PHP/servidor)
             if (Array.isArray(window.REDCAP_HEADER_5290) && window.REDCAP_HEADER_5290.length > 0) {
-                const header = window.REDCAP_HEADER_5290;
+                // Filtra defensivamente eventuais campos calc caso um schema antigo esteja em cache
+                const calcSet = new Set();
+                if (window.REDCAP_SCHEMA && window.REDCAP_SCHEMA.fields) {
+                    Object.keys(window.REDCAP_SCHEMA.fields).forEach(fn => {
+                        if (window.REDCAP_SCHEMA.fields[fn].type === 'calc') calcSet.add(fn);
+                    });
+                }
+                const header = calcSet.size > 0
+                    ? window.REDCAP_HEADER_5290.filter(col => !calcSet.has(col))
+                    : window.REDCAP_HEADER_5290;
                 const linha = header.map(col => {
                     let val = dadosForm[col] !== undefined && dadosForm[col] !== null ? String(dadosForm[col]) : '';
                     if (val.includes('"') || val.includes(',') || val.includes('\n') || val.includes('\r')) {
@@ -952,7 +1550,7 @@ const RedcapBridge = {
                 document.body.removeChild(a);
 
                 if (window.FormularioClinico.mostrarToast) {
-                    FormularioClinico.mostrarToast('✓ CSV oficial REDCap (5.290 colunas) baixado com sucesso!');
+                    FormularioClinico.mostrarToast(`✓ CSV oficial REDCap (${header.length.toLocaleString('pt-BR')} colunas importáveis) baixado com sucesso!`);
                 }
                 return;
             }

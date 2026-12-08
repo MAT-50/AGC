@@ -341,6 +341,7 @@ const CdssEngine = {
             const lado = this.obterLinhagem(p);
             const sexo = (p.sexo || "I").toUpperCase();
             const diags = Array.isArray(p.diags) ? p.diags : (Array.isArray(p.diagnosticos) ? p.diagnosticos : []);
+            let parenteContouMamaProst = false;
 
             diags.forEach(d => {
                 const tumor = (d.tumor || "").trim();
@@ -360,8 +361,11 @@ const CdssEngine = {
                         if (idadeDx < aggr.menor_idade_mama_d3) aggr.menor_idade_mama_d3 = idadeDx;
                         if (sexo === "M") aggr.mama_homem = true;
 
-                        if (lado === "M" || lado === "A") aggr.contagem_mama_prost_mat++;
-                        if (lado === "P" || lado === "A") aggr.contagem_mama_prost_pat++;
+                        if (!parenteContouMamaProst) {
+                            parenteContouMamaProst = true;
+                            if (lado === "M" || lado === "A") aggr.contagem_mama_prost_mat++;
+                            if (lado === "P" || lado === "A") aggr.contagem_mama_prost_pat++;
+                        }
                     }
                 }
 
@@ -385,8 +389,11 @@ const CdssEngine = {
                     if (grau <= 2) aggr.prostata_d2 = true;
                     if (grau <= 3) {
                         aggr.prostata_d3 = true;
-                        if (lado === "M" || lado === "A") aggr.contagem_mama_prost_mat++;
-                        if (lado === "P" || lado === "A") aggr.contagem_mama_prost_pat++;
+                        if (!parenteContouMamaProst) {
+                            parenteContouMamaProst = true;
+                            if (lado === "M" || lado === "A") aggr.contagem_mama_prost_mat++;
+                            if (lado === "P" || lado === "A") aggr.contagem_mama_prost_pat++;
+                        }
                     }
                 }
 
@@ -524,7 +531,30 @@ const CdssEngine = {
         let menorIdadeMamaProbando = 999;
         let temMamaTriploNegativo = false;
         let temMultiplosMama = 0;
-        let temMamaLobular = false;
+        let temMamaLobular = (
+            String(this.getVal(dadosPaciente, "bc_histology", "")) === "2" ||
+            String(this.getVal(dadosPaciente, "bc_histology_2", "")) === "2" ||
+            String(this.getVal(dadosPaciente, "bc_histology_3", "")) === "2"
+        );
+        const temEstomagoProbando = tumoresProbando.some(t => String(t.codigo) === "11" || this.norm(t.tipo).includes("estomago") || this.norm(t.tipo).includes("gastrico"));
+        const temFiloidesMalignoProbando = tumoresProbando.some(t => String(t.codigo) === "47" || this.norm(t.tipo).includes("filoides"));
+
+        // Verifica também campos REDCap de Triplo Negativo (Tumor 1, 2 e 3)
+        const tnRedcap1 = String(this.getVal(dadosPaciente, "er", "")) === "2" && String(this.getVal(dadosPaciente, "pr", "")) === "2" && (["1", "2"].includes(String(this.getVal(dadosPaciente, "her2", ""))) || (String(this.getVal(dadosPaciente, "her2", "")) === "3" && String(this.getVal(dadosPaciente, "ish_her2", "")) === "2"));
+        const tnRedcap2 = String(this.getVal(dadosPaciente, "er_2", "")) === "2" && String(this.getVal(dadosPaciente, "pr_2", "")) === "2" && (["1", "2"].includes(String(this.getVal(dadosPaciente, "her3", ""))) || (String(this.getVal(dadosPaciente, "her3", "")) === "3" && String(this.getVal(dadosPaciente, "ish_her3", "")) === "2"));
+        const tnRedcap3 = String(this.getVal(dadosPaciente, "er_3", "")) === "2" && String(this.getVal(dadosPaciente, "pr_3", "")) === "2" && (["1", "2"].includes(String(this.getVal(dadosPaciente, "her4", ""))) || (String(this.getVal(dadosPaciente, "her4", "")) === "3" && String(this.getVal(dadosPaciente, "ish_her4", "")) === "2"));
+        if (tnRedcap1 || tnRedcap2 || tnRedcap3) temMamaTriploNegativo = true;
+
+        // Método 3 de múltiplos primários de mama (n_primario_1..6 >= 2 ou incontável) + Método 2 (n_mama >= 2)
+        const nMamaCampo = parseInt(this.getVal(dadosPaciente, "n_mama", "0"), 10) || 0;
+        let temMultiplosMamaMetodo3 = false;
+        for (let i = 1; i <= 6; i++) {
+            if (String(this.getVal(dadosPaciente, `primario_${i}`, "")) === "16") {
+                const nPrimI = parseInt(this.getVal(dadosPaciente, `n_primario_${i}`, "0"), 10) || 0;
+                const incI = this.getBool(dadosPaciente, `n_primario_${i}_inc___1`) || String(this.getVal(dadosPaciente, `n_primario_${i}_inc`, "")) === "1";
+                if (nPrimI >= 2 || incI) temMultiplosMamaMetodo3 = true;
+            }
+        }
 
         tumoresProbando.forEach(t => {
             const n = this.norm(t.tipo);
@@ -548,7 +578,9 @@ const CdssEngine = {
             avaliadoEm: new Date().toISOString(),
             sindromes: {},
             criteriosAtendidos: [],
+            criteriosConsiderar: [],
             indicacaoGeral: false,
+            consideracaoGeral: false,
             resumoTexto: ""
         };
 
@@ -574,14 +606,14 @@ const CdssEngine = {
             });
         }
 
-        // mama_crit_1: Decisão de tratamento sistêmico usando inibidores de PARP / Olaparibe adjuvante
-        const testarOlaparibe = temMamaProbando && (parseInt(this.getVal(dadosPaciente, "testar_olaparibe", "0"), 10) === 1);
+        // mama_crit_1: Decisão de tratamento sistêmico usando inibidores de PARP (metastático) ou Olaparibe adjuvante
+        const testarOlaparibe = parseInt(this.getVal(dadosPaciente, "testar_olaparibe", "0"), 10) === 1;
         regrasMama.mama_crit_1 = testarOlaparibe;
         if (regrasMama.mama_crit_1) {
             resultado.criteriosAtendidos.push({
                 codigo: "mama_crit_1",
                 sindrome: "HBOC",
-                descricao: "Auxílio em decisão de terapia com inibidores de PARP ou olaparibe adjuvante para CA de mama HER2-negativo de alto risco",
+                descricao: "Auxílio em decisão de terapia sistêmica com inibidores de PARP (CA de mama metastático) ou tratamento adjuvante com olaparibe (HER2-negativo de alto risco)",
                 justificativa: "Indicação de testagem germinativa para orientação terapêutica oncológica."
             });
         }
@@ -608,19 +640,24 @@ const CdssEngine = {
             });
         }
 
-        // mama_crit_4: Múltiplos cânceres primários de mama
-        regrasMama.mama_crit_4 = temMultiplosMama >= 2;
+        // mama_crit_4: Múltiplos cânceres primários de mama (Métodos 1, 2 e 3 do REDCap)
+        regrasMama.mama_crit_4 = (temMultiplosMama >= 2 || nMamaCampo >= 2 || temMultiplosMamaMetodo3);
         if (regrasMama.mama_crit_4) {
             resultado.criteriosAtendidos.push({
                 codigo: "mama_crit_4",
                 sindrome: "HBOC",
                 descricao: "Múltiplos tumores primários de mama (sincrônicos ou metacrônicos)",
-                justificativa: `Probando com ${temMultiplosMama} tumores primários de mama catalogados.`
+                justificativa: temMultiplosMama >= 2
+                    ? `Probando com ${temMultiplosMama} tumores primários de mama catalogados.`
+                    : `Múltiplos eventos primários de mama registrados (${nMamaCampo >= 2 ? 'n_mama=' + nMamaCampo : 'múltiplos/incontáveis no mesmo sítio'}).`
             });
         }
 
-        // mama_crit_5: Mama Lobular + História de Câncer Gástrico Difuso
-        const temGastricoDifuso = (dadosPaciente.estomago_tipo === '1' || dadosPaciente.hist_familiar_gas_dif_d2 === '1' || dadosPaciente.hist_familiar_gas_dif_d3 === '1');
+        // mama_crit_5: Mama Lobular + História pessoal (cód. 11 + tipo difuso) ou familiar (até 3º grau) de Câncer Gástrico Difuso
+        const temGastricoDifusoPessoal = temEstomagoProbando && String(this.getVal(dadosPaciente, "estomago_tipo", "")) === "1";
+        const temGastricoFamD3 = histFam.gastrico_difuso_d3 || String(this.getVal(dadosPaciente, "hist_familiar_gastr_d2", "")) === "1" || String(this.getVal(dadosPaciente, "hist_familiar_gastr_spec", "")) === "1";
+        const temGastricoDifusoFam = temGastricoFamD3 && (String(this.getVal(dadosPaciente, "hist_familiar_gas_dif_d2", "")) === "1" || String(this.getVal(dadosPaciente, "hist_familiar_gas_dif_d3", "")) === "1");
+        const temGastricoDifuso = temGastricoDifusoPessoal || temGastricoDifusoFam;
         regrasMama.mama_crit_5 = temMamaLobular && temGastricoDifuso;
         if (regrasMama.mama_crit_5) {
             resultado.criteriosAtendidos.push({
@@ -697,15 +734,19 @@ const CdssEngine = {
             });
         }
 
-        // mama_crit_12: CA Mama + parente com CA de Próstata metastático ou de alto risco
-        const histProstAltoRisco = (dadosPaciente.parente_prost_metas === '1' || dadosPaciente.parente_prost_risco === '1');
+        // mama_crit_12: CA Mama + parente com CA de Próstata metastático (incl. linfonodos regionais) ou de alto/muito alto risco
+        const histProstAltoRisco = (
+            String(this.getVal(dadosPaciente, "parente_prost_metas", "")) === "1" ||
+            String(this.getVal(dadosPaciente, "parente_prost_linfo", "")) === "1" ||
+            String(this.getVal(dadosPaciente, "parente_prost_risco", "")) === "1"
+        );
         regrasMama.mama_crit_12 = temMamaProbando && histProstAltoRisco;
         if (regrasMama.mama_crit_12) {
             resultado.criteriosAtendidos.push({
                 codigo: "mama_crit_12",
                 sindrome: "HBOC",
-                descricao: "Câncer de mama no probando + parente de até 3º grau com CA de próstata metastático ou alto risco",
-                justificativa: "História familiar de neoplasia de próstata de alto risco/metastática."
+                descricao: "Câncer de mama no probando + parente de até 3º grau com CA de próstata metastático (incl. linfonodos regionais) ou alto/muito alto risco",
+                justificativa: "História familiar de neoplasia de próstata metastática, linfonodo-positiva ou de alto/muito alto risco."
             });
         }
 
@@ -747,7 +788,7 @@ const CdssEngine = {
         // mama_crit_somatico: Variante somática tumoral com relevância germinativa em gene HBOC
         const isHbocSomatic = genesMamaHboc.includes(varSomatico);
         const temSomaticoRelevante = this.getBool(dadosPaciente, "teste_somatico___2");
-        regrasMama.mama_crit_somatico = isHbocSomatic || (temSomaticoRelevante && (varSomatico === 0 || isHbocSomatic));
+        regrasMama.mama_crit_somatico = isHbocSomatic;
         if (regrasMama.mama_crit_somatico) {
             resultado.criteriosAtendidos.push({
                 codigo: "mama_crit_somatico",
@@ -761,6 +802,50 @@ const CdssEngine = {
         const mamaIndicacao = Object.values(regrasMama).some(v => v === true);
         resultado.sindromes.mama_indicacao = mamaIndicacao;
 
+        // mama_considerar (NCCN CRIT-3 v2.2027 — Testing May Be Considered, apenas quando mama_indicacao = false)
+        const mamaMen65 = temMamaProbando && menorIdadeMamaProbando <= 65;
+        const parenteProstIntermIntra = String(this.getVal(dadosPaciente, "parente_prost_interm_intra", "")) === "1";
+        let mamaConsiderar = false;
+        if (!mamaIndicacao) {
+            if (mamaMen65) {
+                mamaConsiderar = true;
+                resultado.criteriosConsiderar.push({
+                    codigo: "mama_considerar",
+                    sindrome: "HBOC (CRIT-3)",
+                    descricao: "História pessoal de câncer de mama diagnosticado ≤ 65 anos sem preencher critérios formais (CRIT-2)",
+                    justificativa: `Probando com diagnóstico de CA de mama aos ${menorIdadeMamaProbando} anos (51–65 anos).`
+                });
+            }
+            if (preTesteBrca >= 2.5 && preTesteBrca <= 5) {
+                mamaConsiderar = true;
+                resultado.criteriosConsiderar.push({
+                    codigo: "mama_considerar",
+                    sindrome: "HBOC (CRIT-3)",
+                    descricao: "Probabilidade pré-teste de variante P/LP em BRCA1/2 entre 2,5% e 5% por modelo preditivo",
+                    justificativa: `Probabilidade calculada de ${preTesteBrca}% (faixa 2,5%–5%).`
+                });
+            }
+            if (temMamaProbando && parenteProstIntermIntra) {
+                mamaConsiderar = true;
+                resultado.criteriosConsiderar.push({
+                    codigo: "mama_considerar",
+                    sindrome: "HBOC (CRIT-3)",
+                    descricao: "Câncer de mama pessoal + parente até 3º grau com CA de próstata de risco intermediário intraductal/cribriforme",
+                    justificativa: "História familiar de neoplasia prostática de risco intermediário com histologia intraductal ou cribriforme."
+                });
+            }
+            if (temFiloidesMalignoProbando) {
+                mamaConsiderar = true;
+                resultado.criteriosConsiderar.push({
+                    codigo: "mama_considerar",
+                    sindrome: "HBOC (CRIT-3)",
+                    descricao: "História pessoal de tumor filoides maligno da mama (código 47)",
+                    justificativa: "Tumor filoides maligno catalogado — considerar testagem germinativa (NCCN CRIT-3)."
+                });
+            }
+        }
+        resultado.sindromes.mama_considerar = mamaConsiderar;
+
 
         // =========================================================================
         // 2. CRITÉRIOS PARA CÂNCER DE OVÁRIO / TUBA / PERITÔNEO (NCCN)
@@ -772,7 +857,6 @@ const CdssEngine = {
         const ovarioGrupo = this.getVal(dadosPaciente, "ovario_grupo");
         const periTubaEpitelial = this.getVal(dadosPaciente, "peri_tuba_epitelial");
         const ovarioTipo = this.getVal(dadosPaciente, "ovario_tipo");
-        const parenteOvarioEpit = this.getVal(dadosPaciente, "parente_ovario_epit");
 
         // ovario_crit_1: Pessoal CA Ovário/Tuba/Peritôneo em qualquer idade
         const temTubaPeritonioProbando = tumoresProbando.some(t => String(t.codigo || t.cod) === '45' || this.norm(t.tipo).includes("peritonio") || this.norm(t.tipo).includes("tuba"));
@@ -798,10 +882,10 @@ const CdssEngine = {
             });
         }
 
-        // ovario_crit_3: Familiar de 1º ou 2º grau com CA Epitelial de Ovário/Tuba/Peritôneo
-        const temHfOvarD2Epit = (parenteOvarioEpit === '1' && (this.getVal(dadosPaciente, "hist_familiar_ovar_d2") === '1' || histFam.ovario_d2));
+        // ovario_crit_3: Familiar de 1º ou 2º grau com CA de Ovário/Tuba/Peritôneo (Decisão AGC 2026-12-07: assume-se epitelial por padrão; parente_ovario_epit removido)
+        const temHfOvarD2 = (this.getVal(dadosPaciente, "hist_familiar_ovar_d2") === '1' || histFam.ovario_d2);
         const temHfPeriTubaD2 = (this.getVal(dadosPaciente, "hist_familiar_peri_tuba_d2") === '1' || histFam.peri_tuba_d2);
-        regrasOvario.ovario_crit_3 = (temHfOvarD2Epit || temHfPeriTubaD2);
+        regrasOvario.ovario_crit_3 = (temHfOvarD2 || temHfPeriTubaD2);
         if (regrasOvario.ovario_crit_3) {
             resultado.criteriosAtendidos.push({
                 codigo: "ovario_crit_3",
@@ -1987,7 +2071,9 @@ const CdssEngine = {
         const temCriterioGeralNccn = (varFamMama > 0 || varFam > 0 || histFamMut || temSomaticoRelevante || varSomatico > 0 || testarOlaparibe);
         const indicacaoModulos = Object.keys(this.modulosAdicionais).some(m => resultado.sindromes[m + "_indicacao"] === true);
         const indicacaoGlobal = mamaIndicacao || ovarioIndicacao || pancreasIndicacao || prostataIndicacao || lynchIndicacao || slfIndicacao || ptenIndicacao || polipAdenIndicacao || polipJuvIndicacao || pjsIndicacao || vhlIndicacao || cdh1Indicacao || indicacaoModulos || temCriterioGeralNccn;
+        const consideracaoGlobal = !indicacaoGlobal && Boolean(resultado.sindromes.mama_considerar);
         resultado.indicacaoGeral = indicacaoGlobal;
+        resultado.consideracaoGeral = consideracaoGlobal;
         resultado.sindromes.nccn_indicacao = indicacaoGlobal;
         resultado.sindromes.nccn_crit_geral = temCriterioGeralNccn;
 
@@ -2014,7 +2100,9 @@ const CdssEngine = {
                 }
             }
 
-            resultado.resumoTexto = `Critérios NCCN v3.2026 ATENDIDOS para testagem genética em: ${listaSindromes.join("; ")}.\nTotal de ${resultado.criteriosAtendidos.length} critério(s) satisfeito(s).`;
+            resultado.resumoTexto = `Critérios NCCN ATENDIDOS para testagem genética em: ${listaSindromes.join("; ")}.\nTotal de ${resultado.criteriosAtendidos.length} critério(s) satisfeito(s).`;
+        } else if (consideracaoGlobal) {
+            resultado.resumoTexto = `Testagem genética PODE SER CONSIDERADA (NCCN CRIT-3 — Testing May Be Considered) para Câncer de Mama / HBOC (${resultado.criteriosConsiderar.length} critério(s) condicional(is)).`;
         } else {
             resultado.resumoTexto = "Critérios NCCN formais de testagem genética germinativa não preenchidos no momento com base nos dados relatados.";
         }

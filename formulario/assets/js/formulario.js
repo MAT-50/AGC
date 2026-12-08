@@ -1328,12 +1328,20 @@ const FormularioClinico = {
         const lista = document.getElementById('cdss-criterios-lista');
         if (!badge || !lista) return;
 
+        const consideracoes = Array.isArray(resultado.criteriosConsiderar) ? resultado.criteriosConsiderar : [];
+
         if (resultado.indicacaoGeral) {
             badge.style.background = 'rgba(22, 163, 74, 0.15)';
             badge.style.color = '#15803d';
             badge.style.borderColor = 'rgba(22, 163, 74, 0.35)';
             const icOk = window.AgcIcons ? window.AgcIcons.svg('check-circle', 15, 'agc-icon-success') : '';
             badge.innerHTML = `${icOk} <strong>Indicação Formal de Testagem Genética Preenchida</strong> (${resultado.criteriosAtendidos.length} critérios atendidos)`;
+        } else if (resultado.consideracaoGeral && consideracoes.length > 0) {
+            badge.style.background = 'rgba(132, 63, 161, 0.14)';
+            badge.style.color = '#843fa1';
+            badge.style.borderColor = 'rgba(132, 63, 161, 0.38)';
+            const icInfo = window.AgcIcons ? window.AgcIcons.svg('alert-circle', 15) : '';
+            badge.innerHTML = `${icInfo} <strong>Testagem Genética Pode Ser Considerada</strong> (${consideracoes.length} critério(s) NCCN CRIT-3)`;
         } else {
             const icNeutral = window.AgcIcons ? window.AgcIcons.svg('circle', 14, 'agc-icon-muted') : '';
             badge.style.background = 'rgba(100, 116, 139, 0.1)';
@@ -1342,7 +1350,7 @@ const FormularioClinico = {
             badge.innerHTML = `${icNeutral} Critérios formais NCCN não atendidos no momento`;
         }
 
-        if (resultado.criteriosAtendidos.length === 0) {
+        if (resultado.criteriosAtendidos.length === 0 && consideracoes.length === 0) {
             lista.innerHTML = `<div style="font-size:12px; font-style:italic; color:var(--text-muted); padding:6px 0;">Nenhum critério NCCN ativo no momento com base nos dados relatados.</div>`;
         } else {
             let html = '<div style="display:flex; flex-direction:column; gap:8px;">';
@@ -1351,7 +1359,19 @@ const FormularioClinico = {
                     <div style="padding:8px 12px; background:var(--bg-card-solid); border:1px solid var(--border-color); border-left:3px solid var(--accent); border-radius:6px; font-size:12px;">
                         <div style="font-weight:700; color:var(--accent); display:flex; justify-content:space-between;">
                             <span>${c.sindrome} • ${c.codigo}</span>
-                            <span style="font-size:10px; background:rgba(14, 165, 233, 0.1); padding:1px 6px; border-radius:4px;">NCCN v3.2026</span>
+                            <span style="font-size:10px; background:rgba(14, 165, 233, 0.1); padding:1px 6px; border-radius:4px;">NCCN Indicated</span>
+                        </div>
+                        <div style="color:var(--text-main); margin-top:3px;">${c.descricao}</div>
+                        ${c.justificativa ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Justificativa: ${c.justificativa}</div>` : ''}
+                    </div>
+                `;
+            });
+            consideracoes.forEach(c => {
+                html += `
+                    <div style="padding:8px 12px; background:var(--bg-card-solid); border:1px solid rgba(132, 63, 161, 0.32); border-left:3px solid #843fa1; border-radius:6px; font-size:12px;">
+                        <div style="font-weight:700; color:#843fa1; display:flex; justify-content:space-between;">
+                            <span>${c.sindrome} • ${c.codigo}</span>
+                            <span style="font-size:10px; background:rgba(132, 63, 161, 0.12); padding:1px 6px; border-radius:4px;">May Be Considered</span>
                         </div>
                         <div style="color:var(--text-main); margin-top:3px;">${c.descricao}</div>
                         ${c.justificativa ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Justificativa: ${c.justificativa}</div>` : ''}
@@ -1523,6 +1543,8 @@ const FormularioClinico = {
         let cdssTexto = resCdss ? resCdss.resumoTexto : 'Não avaliado.';
         if (resCdss && resCdss.criteriosAtendidos.length > 0) {
             cdssTexto += '\nCritérios atendidos:\n' + resCdss.criteriosAtendidos.map(c => `  * [${c.sindrome}] ${c.descricao}`).join('\n');
+        } else if (resCdss && Array.isArray(resCdss.criteriosConsiderar) && resCdss.criteriosConsiderar.length > 0) {
+            cdssTexto += '\nCritérios de consideração (NCCN CRIT-3):\n' + resCdss.criteriosConsiderar.map(c => `  * [${c.sindrome}] ${c.descricao}`).join('\n');
         }
 
         // Dados adicionais de história familiar
